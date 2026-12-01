@@ -19,6 +19,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 
 ## Tool & Library Notes
 <!-- Quirks of our pinned dependencies, CLIs, and setup. -->
+- 2026-12-02 · dependency-cruiser 17.4.3 rules on npm packages silently never fired · a custom enhancedResolveOptions.conditionNames drops drizzle-orm imports from the graph (no couldNotResolve), and ESM-only octokit stays a bare
+  specifier — keep default resolve options and match packages with `(^|node_modules/)pkg(/|$)` · `server/.dependency-cruiser.cjs npm()`
 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->
@@ -28,6 +30,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 ## Session Notes
 <!-- One dated line per substantial session: goal · outcome · open end. Keep the last 10. -->
 - 2026-11-22 · M1 cost badge server side: agent_runs.cost_usd (migration 0010) + cost on runs/trace/PR-list routes · done; openrouter Test connection false positive still unfixed
+- 2026-12-02 · onion-architecture skill + `pnpm lint:arch` (dependency-cruiser, CI step in server-unit.yml) · 39 violations baselined, shrinking as modules are extracted; open: reviews/agents/repos/repo-intel services still take Container
 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->

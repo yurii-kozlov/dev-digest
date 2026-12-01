@@ -65,6 +65,13 @@ jobs:
 
       - run: pnpm typecheck
 
+      # Onion Architecture boundaries (server/.dependency-cruiser.cjs, see the
+      # onion-architecture skill). Violations recorded in
+      # .dependency-cruiser-known-violations.json are ignored; any NEW one fails.
+      # Inlined (not `pnpm lint:arch`) for the same skip-worktree reason as below.
+      - name: Architecture boundaries
+        run: pnpm exec depcruise src --config .dependency-cruiser.cjs --ignore-known --output-type err-long
+
   unit:
     name: tests
     runs-on: ubuntu-latest
