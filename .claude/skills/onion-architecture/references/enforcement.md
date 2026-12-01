@@ -26,10 +26,14 @@ CI runs the same check as the step **"Architecture boundaries"** in
   only shrinks. Check the diff: entries should only disappear.
 - A baselined edge that changes slightly (file renamed, import moved) shows up as new. Fix it
   properly rather than re-baselining.
-- **Gotcha:** baseline entries for npm packages store the resolved pnpm path, e.g.
-  `node_modules/.pnpm/drizzle-orm@0.45.4_…/…`. Bumping `drizzle-orm` or `postgres` turns those
-  known violations into "new" ones. After a pure version bump (no code change), regenerating
-  the baseline is legitimate. Check that the count didn't grow.
+- **Generate the baseline from the code you commit.** If your working tree holds someone
+  else's uncommitted changes, the baseline describes a tree that CI never sees, and CI fails.
+  In that case generate it in a clean `git worktree` of your commit.
+- **Stable paths:** baseline entries store the path of each dependency. `preserveSymlinks: true`
+  keeps pnpm's symlink path (`node_modules/drizzle-orm/index.cjs`) instead of the virtual-store
+  path (`node_modules/.pnpm/drizzle-orm@0.45.4_<peers>/…`). Without it, any lockfile change that
+  alters a peer suffix (adding eslint did) turns known violations into "new" ones. Don't remove
+  that option. If an entry still contains `.pnpm`, something re-enabled real paths.
 
 ## The rules (`server/.dependency-cruiser.cjs`)
 
@@ -63,6 +67,7 @@ All rules are `severity: 'error'`.
 - **Don't add `enhancedResolveOptions.conditionNames`**: with a custom list, `drizzle-orm`
   imports vanished from the graph entirely, with no "could not resolve" either, and the
   persistence rules stopped firing. Verified on 2026-12-02.
+- **`preserveSymlinks: true`** keeps npm paths free of pnpm version/peer hashes (see Baseline policy).
 - **`reviewer-core` is not crawled** (`doNotFollow`). It has its own purity rules in
   `reviewer-core/CLAUDE.md`.
 - When you change a rule, prove it fires. Create a throwaway file that breaks it (e.g.

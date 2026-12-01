@@ -13,6 +13,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
   JobRunner marks `done` as handled; callers that need the result must `await done`. · `server/src/platform/jobs.ts`
 - 2026-11-22 · Settings Test connection said "OK — 441 models" for a URL saved as the OpenRouter key · listModels is no key check: OpenRouter GET /api/v1/models is public (200 with any Bearer), and Test connection IS the
   save action, so any value gets persisted — validate via GET /api/v1/key (401 on a bad key) instead · `server/src/modules/settings/routes.ts test-connection`
+- 2026-12-02 · `pnpm lint:arch` failed with 3 "new" violations after eslint was added to server devDeps · the depcruise baseline keyed drizzle by its pnpm virtual-store dir, whose peer suffix changed —
+  keep `preserveSymlinks: true` so paths stay `node_modules/<pkg>/…`, and generate the baseline from the committed tree only · `server/.dependency-cruiser.cjs options.preserveSymlinks`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->

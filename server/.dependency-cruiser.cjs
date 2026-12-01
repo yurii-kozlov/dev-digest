@@ -177,6 +177,11 @@ module.exports = {
     // Report node_modules as leaves (so the npm-package rules can match) but don't crawl them,
     // and don't crawl reviewer-core (consumed through the tsconfig alias; it has its own rules).
     doNotFollow: { path: ['node_modules', '^\\.\\./reviewer-core/'] },
+    // Keep pnpm's top-level symlink (node_modules/drizzle-orm/…) instead of the real
+    // virtual-store path (node_modules/.pnpm/drizzle-orm@0.45.4_<peers>/…). The baseline stores
+    // these paths; without this, any lockfile change that alters a peer suffix turns known
+    // violations into "new" ones and fails CI.
+    preserveSymlinks: true,
     exclude: { path: ['^src/db/migrations/', '\\.d\\.ts$'] },
     // NB: don't add a custom `enhancedResolveOptions.conditionNames` here: with one, imports of
     // packages like drizzle-orm silently vanish from the graph and the npm rules stop firing.
