@@ -19,6 +19,8 @@ Each package has its own CLAUDE.md with its stack, commands and conventions.
 - Full stack from zero: `./scripts/dev.sh` (`--no-seed` · `--no-client` · `--db-only`)
 - Postgres only: `docker compose up -d`
 - Package commands: see that package's CLAUDE.md
+- Before opening a PR: `/pr-self-review`. A hook refuses `gh pr create|ready|merge` and
+  `git push` until the current diff has a PASS verdict (`.claude/skills/pr-self-review/`).
 
 ## Cross-package gotchas
 - NOT a monorepo: no root package.json. Run commands inside the package dir.
