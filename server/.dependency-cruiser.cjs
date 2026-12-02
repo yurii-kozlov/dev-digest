@@ -46,6 +46,7 @@ const SDK_PKGS = npm([
   'graphology[^/]*',
   'p-queue',
   'dotenv',
+  'fflate',
 ]);
 
 /** @type {import('dependency-cruiser').IConfiguration} */

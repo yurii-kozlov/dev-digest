@@ -21,11 +21,13 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->
 - 2026-11-24 · `Module not found: Can't resolve './contracts/findings.js'` → 500 on every page after a runtime import of `Severity` · client must import `@devdigest/shared` types-only (`import type`) — Next webpack can't resolve the barrel's `.js` specifiers, while vitest + tsc stay green, so load a page to check; mirror needed values as a client const · `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts SEVERITY_LEVELS`
 - 2026-12-02 · `TypeError: Super expression must either be null or a function` on every page after adding a Server Component root not-found · the `@devdigest/ui` barrel pulls recharts class components into the RSC graph; vitest and next build stay green, only a real request fails — import UI primitives from Client Components only · `client/src/vendor/ui/index.ts`
+- 2026-12-02 · `Cannot find module './vendor-chunks/recharts@…'` + dev server 404s `_next/static/chunks/main-app.js` after `pnpm build` · `next build` and a running `next dev` share `client/.next` and clobber each other — stop `pnpm dev` before building (or skip the build); restart dev with a fresh `.next` · `client/.next`
 
 ## Session Notes
 <!-- One dated line per substantial session: goal · outcome · open end. Keep the last 10. -->
 - 2026-11-21 · M1 cost badge: cost on PR list / timeline / trace stats / verdict banner (specs/M1-cost-badge.md) · done; not yet eyeballed in a browser with real runs
 - 2026-11-24 · M1 severity counters + filter (specs/M1-severity-filter.md): SeverityFilter pills in FindingsPanel, counts = run totals, AND with hide-low · done; 71/71 tests, typecheck green, checked in browser (dark + light, PR #482) · demo video + PR by user
+- 2026-12-02 · M2 Skills UI (specs/M2-skills.md): /skills master–detail (Config/Preview/Versions), Import drawer, agent Skills tab (DnD + ↑/↓), trace skill tokens · 102/102 tests, build green · not yet clicked through in a browser (dev server needed restart)
 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->

@@ -19,15 +19,22 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
+- 2026-12-02 · read-model types for a pure domain builder · `domain.ts` may not import `ports.ts` (application ring, `domain-is-pure`), so declare the repository's raw read-model types in
+  `domain.ts` and have `ports.ts` import them; ports may also be satisfied structurally by another module's repo (`AgentLookup` ← `container.agentsRepo`) · `server/src/modules/agent-stats/domain.ts AgentStatsRaw`
 
 ## Tool & Library Notes
 <!-- Quirks of our pinned dependencies, CLIs, and setup. -->
+- 2026-12-02 · zip import limits · fflate `unzipSync`'s `filter` sees each central-directory entry (name, originalSize) BEFORE inflating, so count/size limits and "md only" go there; re-check
+  the inflated byte total after, since headers can lie · `server/src/adapters/archive/index.ts FflateArchiveReader`
+- 2026-12-02 · a 1.4 MB base64 import body got 413 under the app-wide 1 MB `bodyLimit` · raise it per route (`{ bodyLimit }` in the route options), not globally · `server/src/modules/skills/routes.ts POST /skills/import/preview`
 - 2026-12-02 · dependency-cruiser 17.4.3 rules on npm packages silently never fired · a custom enhancedResolveOptions.conditionNames drops drizzle-orm imports from the graph (no couldNotResolve), and ESM-only octokit stays a bare
   specifier — keep default resolve options and match packages with `(^|node_modules/)pkg(/|$)` · `server/.dependency-cruiser.cjs npm()`
 - 2026-12-02 · `.optional()` route body schema rejected a body-less POST with 422 · Fastify hands handlers body=null (not undefined) when no body is sent — make optional route bodies `.nullish()` and default with `req.body ?? {}` · `server/src/modules/reviews/routes.ts POST /pulls/:id/review`
 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->
+- 2026-12-02 · `Log stream ended and message "/.*Started.*/" was not received` on every `*.it.test.ts` · the testcontainers Ryuk reaper fails to start on this Docker setup, not the tests —
+  run with `TESTCONTAINERS_RYUK_DISABLED=true pnpm exec vitest run .it.test` (startPg's afterAll still stops the container) · `server/test/helpers/pg.ts startPg`
 - 2026-11-22 · `401 Missing Authentication header` on every openrouter review run · the stored OPENROUTER_API_KEY was not an sk-or-v1- key (a pasted URL); ~/.devdigest/secrets.json wins over .env —
   check the stored value shape, then paste the real key into Settings and click Test connection · `server/src/adapters/secrets/local.ts LocalSecretsProvider.get`
 

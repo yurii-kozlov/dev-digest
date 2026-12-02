@@ -1,6 +1,7 @@
 ---
 name: pr-self-review
 description: "Local pre-PR review gate for DevDigest. Runs the repo's own skills on the local changes (committed, staged, unstaged and untracked, against merge-base with main): UI skills (frontend-ui-architecture, react, next, testing) on client files, backend skills (onion-architecture, fastify, drizzle, postgres, zod, security) on server and reviewer-core files, plus typecheck, lint, lint:arch, migration and shared-contract checks. One critical finding gives a BLOCK verdict, and a hook then refuses `gh pr create`, `gh pr ready`, `gh pr merge` and `git push`. Use before opening or updating a pull request, before /ship, when the user says \"self-review\", \"review my changes\", \"check my diff before PR\", \"is this ready for a PR\", or when the pr-self-review gate blocked a command. Options: --with-tests, --with <skill>, --only <skill>, --base <ref>. Not for reviewing someone else's PR on GitHub (use code-review)."
+disable-model-invocation: true
 metadata:
   version: "0.1.0"
   updated: "2026-12-02"
