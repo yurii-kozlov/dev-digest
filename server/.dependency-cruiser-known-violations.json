@@ -202,34 +202,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/modules/polling/routes.ts",
-    "to": "node_modules/drizzle-orm/index.cjs",
-    "unresolvedTo": "drizzle-orm",
-    "dependencyTypes": [
-      "npm",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "http-does-not-touch-persistence"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/modules/polling/routes.ts",
-    "to": "src/db/schema.ts",
-    "unresolvedTo": "../../db/schema.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "http-does-not-touch-persistence"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/modules/pulls/routes.ts",
     "to": "node_modules/drizzle-orm/index.cjs",
     "unresolvedTo": "drizzle-orm",
@@ -338,34 +310,6 @@
     "rule": {
       "severity": "error",
       "name": "no-cross-module-internals"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/modules/polling/routes.ts",
-    "to": "node_modules/drizzle-orm/index.cjs",
-    "unresolvedTo": "drizzle-orm",
-    "dependencyTypes": [
-      "npm",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "persistence-only-in-infrastructure"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/modules/polling/routes.ts",
-    "to": "src/db/schema.ts",
-    "unresolvedTo": "../../db/schema.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "persistence-only-in-infrastructure"
     }
   },
   {

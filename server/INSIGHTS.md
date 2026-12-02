@@ -15,6 +15,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
   save action, so any value gets persisted — validate via GET /api/v1/key (401 on a bad key) instead · `server/src/modules/settings/routes.ts test-connection`
 - 2026-12-02 · `pnpm lint:arch` failed with 3 "new" violations after eslint was added to server devDeps · the depcruise baseline keyed drizzle by its pnpm virtual-store dir, whose peer suffix changed —
   keep `preserveSymlinks: true` so paths stay `node_modules/<pkg>/…`, and generate the baseline from the committed tree only · `server/.dependency-cruiser.cjs options.preserveSymlinks`
+- 2026-12-02 · batched PR upsert · one `INSERT … ON CONFLICT DO UPDATE` fails when the batch holds the same conflict key twice — dedupe by key before the insert (last wins) · `server/src/modules/pulls/repository.ts PullRepository.upsertFromGitHub`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
@@ -23,6 +24,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 <!-- Quirks of our pinned dependencies, CLIs, and setup. -->
 - 2026-12-02 · dependency-cruiser 17.4.3 rules on npm packages silently never fired · a custom enhancedResolveOptions.conditionNames drops drizzle-orm imports from the graph (no couldNotResolve), and ESM-only octokit stays a bare
   specifier — keep default resolve options and match packages with `(^|node_modules/)pkg(/|$)` · `server/.dependency-cruiser.cjs npm()`
+- 2026-12-02 · `.optional()` route body schema rejected a body-less POST with 422 · Fastify hands handlers body=null (not undefined) when no body is sent — make optional route bodies `.nullish()` and default with `req.body ?? {}` · `server/src/modules/reviews/routes.ts POST /pulls/:id/review`
 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->

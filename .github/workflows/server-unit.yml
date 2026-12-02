@@ -65,6 +65,10 @@ jobs:
 
       - run: pnpm typecheck
 
+      # Code-level lint (server/eslint.config.mjs). Inlined like the steps below.
+      - name: Lint
+        run: pnpm exec eslint .
+
       # Onion Architecture boundaries (server/.dependency-cruiser.cjs, see the
       # onion-architecture skill). Violations recorded in
       # .dependency-cruiser-known-violations.json are ignored; any NEW one fails.

@@ -5,7 +5,7 @@ Node ≥22 · TypeScript 5.9 · Fastify 5 · Drizzle ORM 0.45 / drizzle-kit 0.31
 Postgres + pgvector · Zod 3.25 + fastify-type-provider-zod 4 · Vitest 2 · tsx · pnpm
 
 ## Commands
-- `pnpm dev` (:3001) · `pnpm typecheck` · `pnpm test` (unit + integration)
+- `pnpm dev` (:3001) · `pnpm typecheck` · `pnpm lint` · `pnpm test` (unit + integration)
 - Unit only: `pnpm exec vitest run --exclude '**/*.it.test.ts'`
 - Integration only (needs Docker): `pnpm exec vitest run .it.test`
 - DB: `pnpm db:generate` → `pnpm db:migrate` · `pnpm db:seed` (idempotent)
@@ -40,7 +40,8 @@ Postgres + pgvector · Zod 3.25 + fastify-type-provider-zod 4 · Vitest 2 · tsx
 
 ## Do not touch
 - Existing files in `src/db/migrations/` — generate a new migration instead.
-- `src/vendor/shared/` without mirroring the change into `client/src/vendor/shared/`.
+- `src/vendor/shared/` without mirroring the change into `client/src/vendor/shared/`
+  (`../scripts/sync-shared.sh`).
 - `clones/` — runtime data (git-ignored).
 - repo-intel internals — build on its facade (`repoIntel.*`), don't re-index.
 

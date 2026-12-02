@@ -20,6 +20,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->
 - 2026-11-24 · `Module not found: Can't resolve './contracts/findings.js'` → 500 on every page after a runtime import of `Severity` · client must import `@devdigest/shared` types-only (`import type`) — Next webpack can't resolve the barrel's `.js` specifiers, while vitest + tsc stay green, so load a page to check; mirror needed values as a client const · `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts SEVERITY_LEVELS`
+- 2026-12-02 · `TypeError: Super expression must either be null or a function` on every page after adding a Server Component root not-found · the `@devdigest/ui` barrel pulls recharts class components into the RSC graph; vitest and next build stay green, only a real request fails — import UI primitives from Client Components only · `client/src/vendor/ui/index.ts`
 
 ## Session Notes
 <!-- One dated line per substantial session: goal · outcome · open end. Keep the last 10. -->

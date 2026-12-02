@@ -26,8 +26,9 @@ Each package has its own CLAUDE.md with its stack, commands and conventions.
 - NOT a monorepo: no root package.json. Run commands inside the package dir.
   server/client use **pnpm**; reviewer-core/e2e use **npm** (package-lock.json).
 - `@devdigest/shared` exists in TWO copies: `server/src/vendor/shared` (also used by
-  reviewer-core via tsconfig alias) and `client/src/vendor/shared`. They have already
-  drifted. A contract change must land in both copies.
+  reviewer-core via tsconfig alias) and `client/src/vendor/shared`. The server copy is
+  the source of truth: edit it, then run `./scripts/sync-shared.sh` to mirror it.
+  CI (`shared-contracts.yml`) fails when the copies differ.
 - reviewer-core is consumed as TS source via tsconfig alias; it is never built or published.
 - NEVER `docker compose down -v` — it deletes the dev DB volume with all imported repos.
 

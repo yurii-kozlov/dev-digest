@@ -78,6 +78,13 @@
       "when": 1795279188174,
       "tag": "0010_lethal_deathstrike",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796166996521,
+      "tag": "0011_careful_nemesis",
+      "breakpoints": true
     }
   ]
 }
