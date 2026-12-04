@@ -16,6 +16,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-12-02 · `pnpm lint:arch` failed with 3 "new" violations after eslint was added to server devDeps · the depcruise baseline keyed drizzle by its pnpm virtual-store dir, whose peer suffix changed —
   keep `preserveSymlinks: true` so paths stay `node_modules/<pkg>/…`, and generate the baseline from the committed tree only · `server/.dependency-cruiser.cjs options.preserveSymlinks`
 - 2026-12-02 · batched PR upsert · one `INSERT … ON CONFLICT DO UPDATE` fails when the batch holds the same conflict key twice — dedupe by key before the insert (last wins) · `server/src/modules/pulls/repository.ts PullRepository.upsertFromGitHub`
+- 2026-12-04 · skills.it trace asserts failed only in the full suite (`reading skills of undefined`) · a terminal agent_runs status does not mean the trace is saved: run-executor sets status done BEFORE saveRunTrace —
+  wait for the run_traces row too (waitForPrRuns now does) before reading /runs/:id/trace · `server/test/helpers/runs.ts waitForPrRuns`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
@@ -30,6 +32,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-12-02 · dependency-cruiser 17.4.3 rules on npm packages silently never fired · a custom enhancedResolveOptions.conditionNames drops drizzle-orm imports from the graph (no couldNotResolve), and ESM-only octokit stays a bare
   specifier — keep default resolve options and match packages with `(^|node_modules/)pkg(/|$)` · `server/.dependency-cruiser.cjs npm()`
 - 2026-12-02 · `.optional()` route body schema rejected a body-less POST with 422 · Fastify hands handlers body=null (not undefined) when no body is sent — make optional route bodies `.nullish()` and default with `req.body ?? {}` · `server/src/modules/reviews/routes.ts POST /pulls/:id/review`
+- 2026-12-04 · conventions extract returned config_error 500 on a workspace with only an OpenRouter key · system features default to their FEATURE_MODELS provider (conventions → openai/gpt-5.4) —
+  set the feature model in Settings (e.g. openrouter deepseek/deepseek-v4-flash) before testing an LLM feature locally · `server/src/vendor/shared/contracts/platform.ts FEATURE_MODELS`
 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->
@@ -42,6 +46,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 <!-- One dated line per substantial session: goal · outcome · open end. Keep the last 10. -->
 - 2026-11-22 · M1 cost badge server side: agent_runs.cost_usd (migration 0010) + cost on runs/trace/PR-list routes · done; openrouter Test connection false positive still unfixed
 - 2026-12-02 · onion-architecture skill + `pnpm lint:arch` (dependency-cruiser, CI step in server-unit.yml) · 39 violations baselined, shrinking as modules are extracted; open: reviews/agents/repos/repo-intel services still take Container
+- 2026-12-04 · M2 Conventions extractor (specs/M2-conventions.md): module conventions/ + settings facade, 303/303 server tests · done; real extraction on dev-digest kept 15 verified rules; pr-self-review + PR left to the user
 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->

@@ -1,13 +1,7 @@
-import type { Skill, SkillType } from "@devdigest/shared";
-import { SKILL_BODY_MAX, SKILL_DESCRIPTION_MAX, SKILL_NAME_RE } from "../../../../lib/skills";
+import type { Skill } from "@devdigest/shared";
+import type { SkillFormState } from "../../../../lib/skills";
 
-export interface SkillFormState {
-  name: string;
-  description: string;
-  type: SkillType;
-  body: string;
-  enabled: boolean;
-}
+export { validateForm, type FormProblem, type SkillFormState } from "../../../../lib/skills";
 
 export const EMPTY_FORM: SkillFormState = {
   name: "",
@@ -36,14 +30,4 @@ export function isDirty(form: SkillFormState, saved: SkillFormState): boolean {
     form.body !== saved.body ||
     form.enabled !== saved.enabled
   );
-}
-
-export type FormProblem = "nameInvalid" | "required";
-
-/** Client-side mirror of CreateSkillInput's rules; the server re-validates. */
-export function validateForm(form: SkillFormState): FormProblem | null {
-  if (!form.name || !form.description.trim() || !form.body.trim()) return "required";
-  if (!SKILL_NAME_RE.test(form.name)) return "nameInvalid";
-  if (form.description.length > SKILL_DESCRIPTION_MAX || form.body.length > SKILL_BODY_MAX) return "required";
-  return null;
 }

@@ -216,6 +216,47 @@ export const ConventionCandidate = z.object({
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
 
+export const CONVENTION_RULE_MAX = 500;
+export const CONVENTIONS_PER_SCAN_MAX = 20;
+
+/** One convention as the model proposes it (before evidence verification). */
+export const ConventionDraft = ConventionCandidate.pick({
+  rule: true,
+  evidence_path: true,
+  evidence_snippet: true,
+  confidence: true,
+});
+export type ConventionDraft = z.infer<typeof ConventionDraft>;
+
+/** Structured-output schema of the extraction call (schemaName 'ConventionExtraction'). */
+export const ConventionExtraction = z.object({
+  conventions: z.array(ConventionDraft),
+});
+export type ConventionExtraction = z.infer<typeof ConventionExtraction>;
+
+/** POST /repos/:id/conventions/extract — the verified candidates now stored for the repo. */
+export const ExtractConventionsResult = z.object({
+  candidates: z.array(ConventionCandidate),
+  /** How many repo files (configs + ranked samples) were shown to the model. */
+  sampled_files: z.number().int(),
+});
+export type ExtractConventionsResult = z.infer<typeof ExtractConventionsResult>;
+
+/** PATCH /conventions/:id — edit the rule text and/or accept/reject it. */
+export const UpdateConventionInput = z
+  .object({
+    rule: z.string().trim().min(1).max(CONVENTION_RULE_MAX).optional(),
+    accepted: z.boolean().optional(),
+  })
+  .refine((v) => v.rule !== undefined || v.accepted !== undefined, {
+    message: 'rule or accepted is required',
+  });
+export type UpdateConventionInput = z.infer<typeof UpdateConventionInput>;
+
+/** PATCH /repos/:id/conventions — accept or reject every candidate of the repo. */
+export const SetConventionsAcceptedInput = z.object({ accepted: z.boolean() });
+export type SetConventionsAcceptedInput = z.infer<typeof SetConventionsAcceptedInput>;
+
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a
 // custom baseURL) — used by the CI runner for cheap models (DeepSeek/GLM/MiniMax).

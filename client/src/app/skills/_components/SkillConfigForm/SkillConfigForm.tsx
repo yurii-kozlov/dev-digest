@@ -13,7 +13,7 @@ import { useCreateSkill, useDeleteSkill, useUpdateSkill } from "../../../../lib/
 import { useToast } from "../../../../lib/toast";
 import { ApiError } from "../../../../lib/api";
 import { SKILL_TYPES } from "../../../../lib/skills";
-import { BodyEditor } from "./_components/BodyEditor";
+import { BodyEditor } from "@/components/skill-body-editor";
 import { formFromSkill, isDirty, validateForm, type SkillFormState } from "./helpers";
 import { s } from "./styles";
 

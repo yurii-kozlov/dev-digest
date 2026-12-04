@@ -28,6 +28,7 @@ import { ReviewRepository } from '../modules/reviews/repository.js';
 import { PullRepository } from '../modules/pulls/repository.js';
 import { SkillRepository } from '../modules/skills/repository.js';
 import { AgentStatsRepository } from '../modules/agent-stats/repository.js';
+import { ConventionsRepository } from '../modules/conventions/repository.js';
 import { FflateArchiveReader } from '../adapters/archive/index.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
@@ -79,6 +80,7 @@ export class Container {
   private _pullsRepo?: PullRepository;
   private _skillsRepo?: SkillRepository;
   private _agentStatsRepo?: AgentStatsRepository;
+  private _conventionsRepo?: ConventionsRepository;
   private _archiveReader?: FflateArchiveReader;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
@@ -120,6 +122,10 @@ export class Container {
 
   get agentStatsRepo(): AgentStatsRepository {
     return (this._agentStatsRepo ??= new AgentStatsRepository(this.db));
+  }
+
+  get conventionsRepo(): ConventionsRepository {
+    return (this._conventionsRepo ??= new ConventionsRepository(this.db));
   }
 
   /** In-memory zip reader for skill import (markdown only; never writes or executes). */
