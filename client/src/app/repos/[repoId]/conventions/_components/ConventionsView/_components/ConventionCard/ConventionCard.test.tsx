@@ -17,11 +17,14 @@ const CANDIDATE: ConventionCandidate = {
   accepted: false,
 };
 
+const onReject = vi.fn();
+
 function renderCard(candidate = CANDIDATE) {
   const onChange = vi.fn();
+  onReject.mockReset();
   render(
     <NextIntlClientProvider locale="en" messages={{ conventions }}>
-      <ConventionCard candidate={candidate} onChange={onChange} />
+      <ConventionCard candidate={candidate} onChange={onChange} onReject={onReject} />
     </NextIntlClientProvider>,
   );
   return onChange;
@@ -36,18 +39,25 @@ describe("ConventionCard", () => {
     expect(screen.getByText("78%")).toBeInTheDocument();
   });
 
-  it("accepts and rejects", () => {
+  it("accepts a pending candidate", () => {
     const onChange = renderCard();
     fireEvent.click(screen.getByRole("button", { name: /Accept/ }));
-    expect(onChange).toHaveBeenLastCalledWith({ accepted: true });
-    fireEvent.click(screen.getByRole("button", { name: /Reject/ }));
-    expect(onChange).toHaveBeenLastCalledWith({ accepted: false });
+    expect(onChange).toHaveBeenCalledWith({ accepted: true });
   });
 
-  it("labels an accepted card as Accepted with a Reject action", () => {
-    renderCard({ ...CANDIDATE, accepted: true });
-    expect(screen.getByRole("button", { name: /Accepted/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /Reject/ })).toHaveAttribute("aria-pressed", "false");
+  it("clicking Accepted again unaccepts it", () => {
+    const onChange = renderCard({ ...CANDIDATE, accepted: true });
+    const accepted = screen.getByRole("button", { name: /Accepted/ });
+    expect(accepted).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(accepted);
+    expect(onChange).toHaveBeenCalledWith({ accepted: false });
+  });
+
+  it("Reject discards the candidate, whatever its state", () => {
+    const onChange = renderCard();
+    fireEvent.click(screen.getByRole("button", { name: /Reject/ }));
+    expect(onReject).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("edits the rule text", () => {

@@ -13,7 +13,8 @@ accepted ones into a skill.
   `_components/ConventionsView/` with `ConventionCard` and `CreateSkillModal`.
 - Hooks `src/lib/hooks/conventions.ts` (list, extract, optimistic edit / accept / accept-all).
 - Card: rule (editable inline), evidence path + verbatim snippet (copy), confidence bar
-  (green ≥ 80 %, amber below), Accept / Reject. Rejected cards stay, dimmed.
+  (green ≥ 80 %, amber below), an Accept toggle (click again to unaccept) and Reject,
+  which discards the candidate (a Re-scan may propose it again).
 - Toolbar: Accept all / Deselect all, "N of M accepted", Create skill (disabled at 0).
 - Modal "Create skill from conventions": prefilled from the accepted candidates
   (`<repo>-conventions`, type `convention`, one `##` section per rule with its evidence),

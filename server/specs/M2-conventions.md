@@ -39,6 +39,7 @@ skill that agents use in reviews (`## Skills / rules`).
 | `GET /repos/:id/conventions` | `ConventionCandidate[]` |
 | `PATCH /repos/:id/conventions` `{accepted}` | accept / reject all; `ConventionCandidate[]` |
 | `PATCH /conventions/:id` `{rule?, accepted?}` | `ConventionCandidate`; 404 unknown id |
+| `DELETE /conventions/:id` | reject = discard; `{ ok: true }`; 404 unknown id |
 
 ## Acceptance criteria
 - Only candidates whose snippet exists in a sampled file are stored (`test/conventions-domain.test.ts`,

@@ -35,6 +35,8 @@ export interface ConventionStore {
     patch: ConventionPatch,
   ): Promise<ConventionCandidate | undefined>;
   setAcceptedForRepo(workspaceId: string, repoId: string, accepted: boolean): Promise<void>;
+  /** Discard one candidate. False when no such candidate in the workspace. */
+  delete(workspaceId: string, id: string): Promise<boolean>;
 }
 
 /** Reads a file of a cloned repo; null when it is missing or unreadable. */

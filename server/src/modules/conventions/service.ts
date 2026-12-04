@@ -81,6 +81,11 @@ export class ConventionsService {
     return updated;
   }
 
+  /** Reject = discard: the candidate is removed (a re-scan may propose it again). */
+  async remove(workspaceId: string, id: string): Promise<void> {
+    if (!(await this.store.delete(workspaceId, id))) throw new NotFoundError('Convention not found');
+  }
+
   async setAccepted(
     workspaceId: string,
     repoId: string,

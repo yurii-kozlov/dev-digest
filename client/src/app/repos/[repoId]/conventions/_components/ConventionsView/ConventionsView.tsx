@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { Button, EmptyState, ErrorState, Skeleton } from "@devdigest/ui";
 import {
   useConventions,
+  useDeleteConvention,
   useExtractConventions,
   useSetConventionsAccepted,
   useUpdateConvention,
@@ -26,6 +27,8 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
   const extract = useExtractConventions(repoId);
   const update = useUpdateConvention(repoId);
   const setAll = useSetConventionsAccepted(repoId);
+  const remove = useDeleteConvention(repoId);
+  const showError = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e));
   const [creating, setCreating] = React.useState(false);
 
   const list = candidates ?? [];
@@ -106,12 +109,8 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
               <ConventionCard
                 key={c.id}
                 candidate={c}
-                onChange={(patch) =>
-                  update.mutate(
-                    { id: c.id, patch },
-                    { onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) },
-                  )
-                }
+                onChange={(patch) => update.mutate({ id: c.id, patch }, { onError: showError })}
+                onReject={() => remove.mutate(c.id, { onError: showError })}
               />
             ))}
           </div>

@@ -1,6 +1,6 @@
 /* ConventionCard — one extracted convention: the rule (click to edit), its
-   evidence (file path + verbatim snippet, copyable), a confidence bar and the
-   Accept / Reject toggle. Rejected cards stay in the list, dimmed. */
+   evidence (file path + verbatim snippet, copyable), a confidence bar, an
+   Accept toggle (click again to unaccept) and Reject, which discards it. */
 "use client";
 
 import React from "react";
@@ -14,9 +14,12 @@ import { s } from "./styles";
 export function ConventionCard({
   candidate,
   onChange,
+  onReject,
 }: {
   candidate: ConventionCandidate;
   onChange: (patch: UpdateConventionInput) => void;
+  /** Discard the candidate. */
+  onReject: () => void;
 }) {
   const t = useTranslations("conventions.card");
   const [editing, setEditing] = React.useState(false);
@@ -95,17 +98,11 @@ export function ConventionCard({
           icon="Check"
           full
           aria-pressed={candidate.accepted}
-          onClick={() => onChange({ accepted: true })}
+          onClick={() => onChange({ accepted: !candidate.accepted })}
         >
           {candidate.accepted ? t("accepted") : t("accept")}
         </Button>
-        <Button
-          kind="ghost"
-          icon="X"
-          full
-          aria-pressed={!candidate.accepted}
-          onClick={() => onChange({ accepted: false })}
-        >
+        <Button kind="ghost" icon="X" full onClick={onReject}>
           {t("reject")}
         </Button>
       </div>

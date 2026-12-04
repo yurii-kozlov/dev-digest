@@ -34,7 +34,7 @@ flowchart TD
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id"| API
-  CONV -->|"/repos/:id/conventions(/extract) · PATCH /conventions/:id · POST /skills"| API
+  CONV -->|"/repos/:id/conventions(/extract) · PATCH·DELETE /conventions/:id · POST /skills"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 

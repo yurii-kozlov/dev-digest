@@ -28,6 +28,12 @@ function fakeStore(repo: ConventionRepo | null = REPO) {
     }),
     update: vi.fn(async () => undefined),
     setAcceptedForRepo: vi.fn(async () => undefined),
+    delete: vi.fn(async (_ws, id: string) => {
+      const i = rows.findIndex((r) => r.id === id);
+      if (i < 0) return false;
+      rows.splice(i, 1);
+      return true;
+    }),
   };
   return store;
 }
@@ -136,5 +142,26 @@ describe('ConventionsService.update', () => {
     const { service } = make({ store });
     await service.update(WS, 'c1', { rule: 'New text' });
     expect(store.update).toHaveBeenCalledWith(WS, 'c1', { rule: 'New text' });
+  });
+});
+
+describe('ConventionsService.remove', () => {
+  it('discards a candidate and 404s when it is already gone', async () => {
+    const store = fakeStore();
+    const { service } = make({
+      store,
+      drafts: [
+        {
+          rule: 'Redis access goes through src/lib/redis.ts',
+          evidence_path: 'src/lib/redis.ts',
+          evidence_snippet: 'export const redis = new Redis(config.redisUrl);',
+          confidence: 0.85,
+        },
+      ],
+    });
+    const id = (await service.extract(WS, REPO.id)).candidates[0]!.id;
+    await service.remove(WS, id);
+    expect(await service.list(WS, REPO.id)).toEqual([]);
+    await expect(service.remove(WS, id)).rejects.toBeInstanceOf(NotFoundError);
   });
 });

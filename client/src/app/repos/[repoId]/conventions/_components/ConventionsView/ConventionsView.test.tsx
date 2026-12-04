@@ -9,6 +9,7 @@ import { ToastProvider } from "@/lib/toast";
 const extractMutate = vi.fn();
 const updateMutate = vi.fn();
 const setAllMutate = vi.fn();
+const deleteMutate = vi.fn();
 let listState: { data?: ConventionCandidate[]; isLoading: boolean; isError: boolean };
 
 vi.mock("@/lib/hooks/conventions", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/lib/hooks/conventions", () => ({
   useExtractConventions: () => ({ mutate: extractMutate, isPending: false, data: undefined }),
   useUpdateConvention: () => ({ mutate: updateMutate }),
   useSetConventionsAccepted: () => ({ mutate: setAllMutate, isPending: false }),
+  useDeleteConvention: () => ({ mutate: deleteMutate }),
 }));
 vi.mock("@/lib/hooks/skills", () => ({
   useCreateSkill: () => ({ mutate: vi.fn(), isPending: false }),
@@ -28,6 +30,7 @@ beforeEach(() => {
   extractMutate.mockReset();
   updateMutate.mockReset();
   setAllMutate.mockReset();
+  deleteMutate.mockReset();
 });
 
 const candidate = (id: string, accepted: boolean): ConventionCandidate => ({
@@ -91,6 +94,13 @@ describe("ConventionsView", () => {
     renderView();
     fireEvent.click(screen.getByRole("button", { name: /^Accept$/ }));
     expect(updateMutate).toHaveBeenCalledWith({ id: "a", patch: { accepted: true } }, expect.anything());
+  });
+
+  it("Reject on a card deletes that candidate", () => {
+    listState = { data: [candidate("a", false), candidate("b", false)], isLoading: false, isError: false };
+    renderView();
+    fireEvent.click(screen.getAllByRole("button", { name: /Reject/ })[1]!);
+    expect(deleteMutate).toHaveBeenCalledWith("b", expect.anything());
   });
 
   it("opens the create-skill modal with the accepted conventions", () => {

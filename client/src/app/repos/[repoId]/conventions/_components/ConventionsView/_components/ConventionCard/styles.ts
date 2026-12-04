@@ -9,8 +9,6 @@ export const s = {
     border: "1px solid var(--border)",
     borderLeft: `3px solid ${accepted ? "var(--ok)" : "var(--border-strong)"}`,
     background: "var(--bg-elevated)",
-    opacity: accepted ? 1 : 0.72,
-    transition: "opacity .15s ease",
   }),
   main: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 } satisfies CSSProperties,
   ruleRow: { display: "flex", alignItems: "flex-start", gap: 8 } satisfies CSSProperties,

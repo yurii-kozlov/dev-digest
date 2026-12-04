@@ -174,6 +174,16 @@ d('conventions extractor (Testcontainers pg)', () => {
     expect((none.json() as ConventionCandidate[]).every((c) => !c.accepted)).toBe(true);
   });
 
+  it('rejecting a candidate discards it', async () => {
+    const [first, second] = await list();
+    const res = await app.inject({ method: 'DELETE', url: `/conventions/${second!.id}` });
+    expect(res.statusCode).toBe(200);
+    expect((await list()).map((c) => c.id)).toEqual([first!.id]);
+
+    const again = await app.inject({ method: 'DELETE', url: `/conventions/${second!.id}` });
+    expect(again.statusCode).toBe(404);
+  });
+
   it('a re-scan replaces every candidate of the repo', async () => {
     const before = await list();
     const after = (await extract()).candidates;

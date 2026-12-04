@@ -88,6 +88,14 @@ export class ConventionsRepository implements ConventionStore {
     return row ? toDto(row) : undefined;
   }
 
+  async delete(workspaceId: string, id: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(t.conventions)
+      .where(and(eq(t.conventions.workspaceId, workspaceId), eq(t.conventions.id, id)))
+      .returning({ id: t.conventions.id });
+    return rows.length > 0;
+  }
+
   async setAcceptedForRepo(
     workspaceId: string,
     repoId: string,

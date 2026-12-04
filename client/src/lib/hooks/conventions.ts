@@ -56,6 +56,24 @@ export function useUpdateConvention(repoId: string) {
   });
 }
 
+/** Reject = discard one candidate (DELETE). Optimistic: the card disappears at once. */
+export function useDeleteConvention(repoId: string) {
+  const qc = useQueryClient();
+  const key = conventionKeys.list(repoId);
+  return useMutation({
+    mutationFn: (id: string) => api.del<{ ok: true }>(`/conventions/${id}`),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<ConventionCandidate[]>(key);
+      if (prev) qc.setQueryData(key, prev.filter((c) => c.id !== id));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+    },
+  });
+}
+
 /** Accept or reject every candidate of the repo ("Accept all" / "Deselect all"). */
 export function useSetConventionsAccepted(repoId: string) {
   const qc = useQueryClient();

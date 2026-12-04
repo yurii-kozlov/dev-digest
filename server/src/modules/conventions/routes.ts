@@ -11,6 +11,7 @@ import { createConventionsService } from './index.js';
  *   GET   /repos/:id/conventions         → ConventionCandidate[]
  *   PATCH /repos/:id/conventions         → accept/reject all; ConventionCandidate[]
  *   PATCH /conventions/:id               → edit rule and/or accepted; ConventionCandidate
+ *   DELETE /conventions/:id              → reject = discard the candidate; { ok: true }
  * Accepted candidates become a skill through the existing POST /skills.
  */
 export default async function conventionsRoutes(appBase: FastifyInstance) {
@@ -49,4 +50,10 @@ export default async function conventionsRoutes(appBase: FastifyInstance) {
       return service.update(workspaceId, req.params.id, req.body);
     },
   );
+
+  app.delete('/conventions/:id', { schema: { params: IdParams } }, async (req) => {
+    const { workspaceId } = await getContext(container, req);
+    await service.remove(workspaceId, req.params.id);
+    return { ok: true };
+  });
 }
