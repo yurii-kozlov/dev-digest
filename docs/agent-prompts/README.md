@@ -12,6 +12,9 @@ in the DB). The canonical, reviewable copies live next to this file:
 - [`test-quality-reviewer.md`](./test-quality-reviewer.md): tests in the diff
   (uncovered branches, edge cases, over-mocking, flakiness); designed to run with the
   skills in [`../skills/test-quality/`](../skills/test-quality/README.md)
+- [`api-contract-reviewer.md`](./api-contract-reviewer.md): the public API contract
+  (removed or renamed routes, response shape, semver, deprecation); designed to run
+  with the skills in [`../skills/api-contract/`](../skills/api-contract/README.md)
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the
