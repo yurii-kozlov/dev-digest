@@ -15,12 +15,24 @@ import {
 } from "@/lib/hooks/conventions";
 import { useToast } from "@/lib/toast";
 import { ApiError } from "@/lib/api";
+import { githubBlobUrl } from "@/lib/github-urls";
 import { ConventionCard } from "./_components/ConventionCard";
 import { CreateSkillModal } from "./_components/CreateSkillModal";
 import { SKELETON_CARDS } from "./constants";
 import { s } from "./styles";
 
-export function ConventionsView({ repoId, repoName }: { repoId: string; repoName: string }) {
+export function ConventionsView({
+  repoId,
+  repoName,
+  repoFullName,
+  defaultBranch,
+}: {
+  repoId: string;
+  repoName: string;
+  /** owner/name and branch of the repo: evidence paths link to GitHub when both are known. */
+  repoFullName?: string;
+  defaultBranch?: string;
+}) {
   const t = useTranslations("conventions.page");
   const toast = useToast();
   const { data: candidates, isLoading, isError, refetch } = useConventions(repoId);
@@ -35,6 +47,8 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
   const accepted = list.filter((c) => c.accepted);
   const allAccepted = list.length > 0 && accepted.length === list.length;
   const sampled = extract.data?.sampled_files;
+  const evidenceHref = (path: string) =>
+    repoFullName && defaultBranch ? githubBlobUrl(repoFullName, defaultBranch, path) : undefined;
 
   const runExtraction = () =>
     extract.mutate(undefined, {
@@ -109,6 +123,7 @@ export function ConventionsView({ repoId, repoName }: { repoId: string; repoName
               <ConventionCard
                 key={c.id}
                 candidate={c}
+                evidenceHref={evidenceHref(c.evidence_path)}
                 onChange={(patch) => update.mutate({ id: c.id, patch }, { onError: showError })}
                 onReject={() => remove.mutate(c.id, { onError: showError })}
               />

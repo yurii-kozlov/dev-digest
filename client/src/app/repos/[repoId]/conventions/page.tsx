@@ -14,6 +14,7 @@ export default function ConventionsPage() {
   const { repoId } = useParams<{ repoId: string }>();
   const { activeRepo } = useActiveRepo();
   const repoNotFound = useRepoNotFound(repoId);
+  const repo = activeRepo?.id === repoId ? activeRepo : undefined;
   const crumb = [{ label: t("crumbLab") }, { label: t("crumbConventions") }];
 
   return (
@@ -21,7 +22,12 @@ export default function ConventionsPage() {
       {repoNotFound ? (
         <RepoNotFound />
       ) : (
-        <ConventionsView repoId={repoId} repoName={activeRepo?.id === repoId ? activeRepo.name : ""} />
+        <ConventionsView
+          repoId={repoId}
+          repoName={repo?.name ?? ""}
+          repoFullName={repo?.full_name}
+          defaultBranch={repo?.default_branch}
+        />
       )}
     </AppShell>
   );

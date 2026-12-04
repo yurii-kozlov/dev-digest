@@ -1,11 +1,12 @@
 /* ConventionCard — one extracted convention: the rule (click to edit), its
-   evidence (file path + verbatim snippet, copyable), a confidence bar, an
+   evidence (file path, a link to the file on GitHub when the repo is known,
+   + verbatim snippet, copyable), a confidence bar, an
    Accept toggle (click again to unaccept) and Reject, which discards it. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Button, IconBtn, ProgressBar, Textarea } from "@devdigest/ui";
+import { Button, IconBtn, MonoLink, ProgressBar, Textarea } from "@devdigest/ui";
 import type { ConventionCandidate, UpdateConventionInput } from "@devdigest/shared";
 import { COPIED_MS } from "./constants";
 import { confidenceColor, toPercent } from "./helpers";
@@ -13,10 +14,13 @@ import { s } from "./styles";
 
 export function ConventionCard({
   candidate,
+  evidenceHref,
   onChange,
   onReject,
 }: {
   candidate: ConventionCandidate;
+  /** The evidence file on GitHub; without it the path is plain text. */
+  evidenceHref?: string;
   onChange: (patch: UpdateConventionInput) => void;
   /** Discard the candidate. */
   onReject: () => void;
@@ -74,7 +78,11 @@ export function ConventionCard({
         <div style={s.evidence}>
           <div style={s.evidenceHead}>
             <span className="mono" style={s.path}>
-              {candidate.evidence_path}
+              {evidenceHref ? (
+                <MonoLink href={evidenceHref}>{candidate.evidence_path}</MonoLink>
+              ) : (
+                candidate.evidence_path
+              )}
             </span>
             <IconBtn icon={copied ? "Check" : "Copy"} label={copied ? t("copied") : t("copy")} onClick={copy} />
           </div>

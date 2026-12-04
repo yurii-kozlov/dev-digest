@@ -19,12 +19,12 @@ const CANDIDATE: ConventionCandidate = {
 
 const onReject = vi.fn();
 
-function renderCard(candidate = CANDIDATE) {
+function renderCard(candidate = CANDIDATE, evidenceHref?: string) {
   const onChange = vi.fn();
   onReject.mockReset();
   render(
     <NextIntlClientProvider locale="en" messages={{ conventions }}>
-      <ConventionCard candidate={candidate} onChange={onChange} onReject={onReject} />
+      <ConventionCard candidate={candidate} evidenceHref={evidenceHref} onChange={onChange} onReject={onReject} />
     </NextIntlClientProvider>,
   );
   return onChange;
@@ -37,6 +37,21 @@ describe("ConventionCard", () => {
     expect(screen.getByText("src/api/users.ts")).toBeInTheDocument();
     expect(screen.getByText("const user = await db.users.find(id);")).toBeInTheDocument();
     expect(screen.getByText("78%")).toBeInTheDocument();
+  });
+
+  it("links the evidence path to the file on GitHub in a new tab", () => {
+    const href = "https://github.com/acme/payments-api/blob/main/src/api/users.ts";
+    renderCard(CANDIDATE, href);
+    const link = screen.getByRole("link", { name: "src/api/users.ts" });
+    expect(link).toHaveAttribute("href", href);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("shows the evidence path as plain text when there is no link", () => {
+    renderCard();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("src/api/users.ts")).toBeInTheDocument();
   });
 
   it("accepts a pending candidate", () => {

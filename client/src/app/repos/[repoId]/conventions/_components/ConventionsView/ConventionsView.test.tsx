@@ -42,11 +42,11 @@ const candidate = (id: string, accepted: boolean): ConventionCandidate => ({
   accepted,
 });
 
-function renderView() {
+function renderView(repo: { repoFullName?: string; defaultBranch?: string } = {}) {
   render(
     <NextIntlClientProvider locale="en" messages={{ conventions, skills }}>
       <ToastProvider>
-        <ConventionsView repoId="r1" repoName="payments-api" />
+        <ConventionsView repoId="r1" repoName="payments-api" {...repo} />
       </ToastProvider>
     </NextIntlClientProvider>,
   );
@@ -68,6 +68,21 @@ describe("ConventionsView", () => {
     expect(screen.getByText("1 of 2 accepted")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Re-scan/ }));
     expect(extractMutate).toHaveBeenCalled();
+  });
+
+  it("links each evidence path to the file on the repo's default branch", () => {
+    listState = { data: [candidate("a", false)], isLoading: false, isError: false };
+    renderView({ repoFullName: "acme/payments-api", defaultBranch: "main" });
+    expect(screen.getByRole("link", { name: "src/a.ts" })).toHaveAttribute(
+      "href",
+      "https://github.com/acme/payments-api/blob/main/src/a.ts",
+    );
+  });
+
+  it("renders no evidence link while the repo is unknown", () => {
+    listState = { data: [candidate("a", false)], isLoading: false, isError: false };
+    renderView();
+    expect(screen.queryByRole("link", { name: "src/a.ts" })).not.toBeInTheDocument();
   });
 
   it("disables Create skill until something is accepted", () => {
