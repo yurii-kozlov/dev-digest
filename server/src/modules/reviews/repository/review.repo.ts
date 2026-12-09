@@ -73,6 +73,24 @@ export async function reviewsForPull(
   }));
 }
 
+/** file + start_line of every finding of the PR's newest review (createdAt desc, id desc); [] when none. */
+export async function latestReviewFindingAnchors(
+  db: Db,
+  prId: string,
+): Promise<{ file: string; start_line: number }[]> {
+  const [latest] = await db
+    .select({ id: t.reviews.id })
+    .from(t.reviews)
+    .where(eq(t.reviews.prId, prId))
+    .orderBy(desc(t.reviews.createdAt), desc(t.reviews.id))
+    .limit(1);
+  if (!latest) return [];
+  return db
+    .select({ file: t.findings.file, start_line: t.findings.startLine })
+    .from(t.findings)
+    .where(eq(t.findings.reviewId, latest.id));
+}
+
 export async function getReview(db: Db, reviewId: string): Promise<ReviewRow | undefined> {
   const [row] = await db.select().from(t.reviews).where(eq(t.reviews.id, reviewId));
   return row;

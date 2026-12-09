@@ -64,6 +64,11 @@ export class ReviewRepository {
     return reviewRepo.reviewsForPull(this.db, prId);
   }
 
+  /** Finding anchors (file, start_line) of the PR's newest review. */
+  latestReviewFindingAnchors(prId: string): Promise<{ file: string; start_line: number }[]> {
+    return reviewRepo.latestReviewFindingAnchors(this.db, prId);
+  }
+
   getReview(reviewId: string): Promise<ReviewRow | undefined> {
     return reviewRepo.getReview(this.db, reviewId);
   }
