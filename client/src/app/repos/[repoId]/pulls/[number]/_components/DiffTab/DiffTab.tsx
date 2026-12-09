@@ -29,15 +29,18 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
   const t = useTranslations("prReview");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
-  const { data: reviews } = usePrReviews(prId);
+  const { data: reviews, isSuccess: reviewsLoaded } = usePrReviews(prId);
   const latest = latestReview(reviews);
   const { data: smartDiff } = useSmartDiff(prId, latest?.id);
   const action = useFindingAction();
   const [order, setOrder] = React.useState<DiffOrder>("smart");
-  // Comments start hidden so the diff is clean by default — toggle to reveal.
-  const [showComments, setShowComments] = React.useState(false);
+  // One toggle for GitHub comments AND finding cards. Shown by default so a review's
+  // findings sit next to the code; hide to read a clean diff (stripes and dots remain).
+  const [showComments, setShowComments] = React.useState(true);
 
-  const commentCount = comments?.length ?? 0;
+  const findingCount = latest?.findings.length ?? 0;
+  const commentCount = (comments?.length ?? 0) + findingCount;
+  const noReviewYet = reviewsLoaded && (reviews?.length ?? 0) === 0;
   const totals = React.useMemo(() => diffTotals(files), [files]);
   const groups = React.useMemo(() => (smartDiff ? groupFiles(smartDiff, files) : null), [smartDiff, files]);
 
@@ -61,6 +64,7 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
   const findings: DiffFindingApi = {
     findingLinesByPath: findingLinesByPath(smartDiff),
     findingsByPath: findingsByPath(latest),
+    showCards: showComments,
     renderFinding: (f) => (
       <FindingCard
         f={f}
@@ -89,7 +93,7 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
                 icon={showComments ? "EyeOff" : "Eye"}
                 onClick={() => setShowComments((v) => !v)}
               >
-                {showComments ? "Hide comments" : "Show comments"} ({commentCount})
+                {t(showComments ? "smartDiff.hideComments" : "smartDiff.showComments", { count: commentCount })}
               </Button>
             )}
           </div>
@@ -106,6 +110,11 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
           del: (chunks) => <span style={{ color: "var(--code-del-text)" }}>{chunks}</span>,
         })}
       </div>
+      {noReviewYet && (
+        <div role="status" style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "-6px 0 14px" }}>
+          {t("smartDiff.noReviewYet")}
+        </div>
+      )}
       {order === "smart" && groups ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {groups.map((g) => (

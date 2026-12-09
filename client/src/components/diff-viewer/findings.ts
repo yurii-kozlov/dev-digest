@@ -13,6 +13,9 @@ export interface DiffFindingApi {
   findingsByPath: Map<string, FindingRecord[]>;
   /** Renders one finding under its line (and in the unanchored list). */
   renderFinding: (f: FindingRecord) => ReactNode;
+  /** Show the finding cards (default true). Line stripe/label and the file dot stay either way,
+     so hiding keeps the diff clean without losing where the findings are. */
+  showCards?: boolean;
 }
 
 const SEVERITY_RANK: Record<string, number> = { CRITICAL: 3, WARNING: 2, SUGGESTION: 1, INFO: 0 };

@@ -18,7 +18,7 @@ vi.mock("@/lib/hooks/reviews", async () => {
     ...actual,
     usePrComments: () => ({ data: [] }),
     useCreatePrComment: () => ({ isPending: false, mutateAsync: vi.fn() }),
-    usePrReviews: () => ({ data: h.reviews }),
+    usePrReviews: () => ({ data: h.reviews, isSuccess: h.reviews !== undefined }),
   };
 });
 vi.mock("@/lib/hooks/smart-diff", () => ({ useSmartDiff: () => h.smartDiff }));
@@ -233,5 +233,33 @@ describe("DiffTab findings", () => {
     renderTab();
     fireEvent.click(screen.getByRole("button", { name: /Accept/ }));
     await waitFor(() => expect(h.post).toHaveBeenCalledWith("/findings/f1/accept", undefined));
+  });
+
+  it("hides finding cards with the same toggle as GitHub comments, keeping the line label and file dot", () => {
+    h.smartDiff = { data: smartDiff({ "src/core.ts": [2] }), isLoading: false, isError: false };
+    h.reviews = review([finding("f1", "src/core.ts", 2, "CRITICAL")]);
+    renderTab();
+    expect(screen.getByText("Title f1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide comments (1)" }));
+    expect(screen.queryByText("Title f1")).not.toBeInTheDocument();
+    expect(screen.getByText("blocker")).toBeInTheDocument();
+    expect(screen.getByTestId("file-finding-dot")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show comments (1)" }));
+    expect(screen.getByText("Title f1")).toBeInTheDocument();
+  });
+});
+
+describe("DiffTab empty state", () => {
+  it("says no review has run yet instead of showing zero counters", () => {
+    h.reviews = [];
+    renderTab();
+    expect(screen.getByRole("status")).toHaveTextContent(/No review yet/);
+    expect(screen.queryByText(/^● /)).not.toBeInTheDocument();
+  });
+
+  it("drops the empty state once a review exists, even one without findings", () => {
+    h.reviews = review([]);
+    renderTab();
+    expect(screen.queryByText(/No review yet/)).not.toBeInTheDocument();
   });
 });

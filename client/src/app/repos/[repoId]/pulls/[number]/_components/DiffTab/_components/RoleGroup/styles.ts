@@ -8,7 +8,11 @@ export const s = {
     gap: 10,
     width: "100%",
     padding: "8px 4px",
-    background: "transparent",
+    // Sticks under the sticky PR header while its files scroll by, as in the prototype.
+    position: "sticky",
+    top: "var(--pr-header-h, 0px)",
+    zIndex: 2,
+    background: "var(--bg-primary)",
     border: "none",
     cursor: "pointer",
     textAlign: "left",

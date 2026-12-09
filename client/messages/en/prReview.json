@@ -84,7 +84,10 @@
     "summary": "{files} files · <add>+{additions}</add> <del>−{deletions}</del>",
     "smartOrder": "Smart order",
     "originalOrder": "Original order",
-    "filesWithFindings": "{count} files with findings"
+    "filesWithFindings": "{count} files with findings",
+    "showComments": "Show comments ({count})",
+    "hideComments": "Hide comments ({count})",
+    "noReviewYet": "No review yet — run a review to see findings next to the code."
   },
   "list": {
     "breadcrumb": "Pull Requests",

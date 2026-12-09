@@ -48,6 +48,13 @@ export default function PRDetailPage() {
   const deleteRun = useDeleteRun(prId);
   const liveRunIds = (activeRuns ?? []).map((r) => r.run_id);
   const reviewRunning = liveRunIds.length > 0;
+  // onRunDone below only fires while the Agent runs tab is mounted. Also refresh when the
+  // server-polled active runs drain, so Files changed counters update on any tab.
+  const wasRunning = React.useRef(false);
+  React.useEffect(() => {
+    if (wasRunning.current && !reviewRunning) refetchReviews();
+    wasRunning.current = reviewRunning;
+  }, [reviewRunning, refetchReviews]);
   const cancel = useCancelRun();
   const invalidateActiveRuns = () => {
     if (prId) qc.invalidateQueries({ queryKey: ["pr-active-runs", prId] });

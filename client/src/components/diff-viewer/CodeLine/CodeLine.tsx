@@ -45,7 +45,7 @@ export function CodeLine({
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
 
-  const lineFindings = renderFinding ? (findings ?? []) : [];
+  const lineFindings = findings ?? [];
   const worst = worstSeverity(lineFindings);
   const sev = worst ? SEV[worst as Severity] : undefined;
   const SevIcon = sev ? Icon[sev.icon] : null;

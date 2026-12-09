@@ -81,6 +81,7 @@ export function FileCard({
     const { matched: m, unanchored } = partitionFindings(fileFindings, renderedKeys);
     return { findingsMatched: m, unanchoredFindings: unanchored };
   }, [fileFindings, lines]);
+  const showFindingCards = findings?.showCards ?? true;
   const hasFindings = (findings?.findingLinesByPath.get(file.path)?.length ?? 0) > 0;
 
   const commentCount = commenting
@@ -130,12 +131,12 @@ export function FileCard({
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
                 findings={findingsForLine(ln, findingsMatched)}
-                renderFinding={findings?.renderFinding}
+                renderFinding={showFindingCards ? findings?.renderFinding : undefined}
               />
             ))
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
-          {findings && unanchoredFindings.length > 0 && (
+          {findings && showFindingCards && unanchoredFindings.length > 0 && (
             <div style={cs.outdatedWrap}>
               <div style={cs.outdatedTitle}>
                 {t("diffViewer.unanchoredFindings", { count: unanchoredFindings.length })}
