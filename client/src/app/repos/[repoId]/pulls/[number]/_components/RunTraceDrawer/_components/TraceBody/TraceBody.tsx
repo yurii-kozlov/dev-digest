@@ -8,6 +8,7 @@ import { Badge } from "@devdigest/ui";
 import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
 import { formatSeconds, formatTokens } from "../../helpers";
+import { averageDuration } from "@/lib/format-duration";
 import { formatCostUsd } from "@/lib/format-cost";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
@@ -19,6 +20,9 @@ import { Row, Stat } from "../atoms";
 export function TraceBody({ trace, findings }: { trace: RunTrace; findings: FindingRecord[] }) {
   const t = useTranslations("runs");
   const stats = trace.stats;
+  // Average time per tool call, shown next to the total duration.
+  const toolDurations = (trace.tool_calls as any[]).map((c) => c.duration_ms);
+  console.log("trace stats", stats, toolDurations);
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -63,6 +67,7 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
       >
         <div style={s.statsRow}>
           <Stat label={t("trace.stat.duration")} val={formatSeconds(stats.duration_ms)} />
+          <Stat label="Avg tool call" val={averageDuration(toolDurations)} />
           <Stat label={t("trace.stat.tokens")} val={formatTokens(stats.tokens_in, stats.tokens_out)} />
           <Stat label={t("trace.stat.cost")} val={formatCostUsd(stats.cost_usd)} />
           <Stat label={t("trace.stat.findings")} val={stats.findings} />

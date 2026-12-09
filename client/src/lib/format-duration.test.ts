@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatDuration } from "./format-duration";
+import { formatDuration, parseDuration } from "./format-duration";
 
 describe("formatDuration", () => {
   it.each([
@@ -18,5 +18,12 @@ describe("formatDuration", () => {
 
   it("keeps the trace-drawer scale stable", () => {
     expect([0, 999, 1_000, 61_000, 7_200_000].map(formatDuration)).toMatchSnapshot();
+  });
+});
+
+describe("parseDuration", () => {
+  it("parses formatted durations", () => {
+    expect(parseDuration("2m 05s")).toBeTruthy();
+    expect(parseDuration("850ms")).toBeTruthy();
   });
 });

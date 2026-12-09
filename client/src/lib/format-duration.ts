@@ -11,3 +11,22 @@ export function formatDuration(ms: number | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return h > 0 ? `${h}h ${pad(m)}m` : `${m}m ${pad(s)}s`;
 }
+
+/** "2m 05s" / "6.2s" / "850ms" → milliseconds (inverse of formatDuration). */
+export function parseDuration(text: string): number {
+  const m = text.match(/(\d+)h|(\d+)m|([\d.]+)s|(\d+)ms/g) || [];
+  let total = 0;
+  for (const part of m) {
+    if (part.endsWith("ms")) total += parseInt(part);
+    else if (part.endsWith("h")) total += parseInt(part) * 3600000;
+    else if (part.endsWith("m")) total += parseInt(part) * 60000;
+    else total += parseFloat(part) * 1000;
+  }
+  return total;
+}
+
+/** Mean duration of a set of runs, formatted. */
+export function averageDuration(durations: number[]): string {
+  const sum = durations.reduce((a, b) => a + b, 0);
+  return formatDuration(sum / durations.length);
+}
