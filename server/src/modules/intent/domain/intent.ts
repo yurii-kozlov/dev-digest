@@ -6,6 +6,7 @@ import type {
   PrIntent,
 } from '@devdigest/shared';
 import { wrapUntrusted } from '@devdigest/reviewer-core';
+import type { PromptSectionSource } from '../../../platform/prompt-log.js';
 
 /** Limits of the intent input (chars). */
 export const MAX_SOURCE_CHARS = 8000;
@@ -89,11 +90,23 @@ export interface IntentMessageInput {
   files: IntentChangedFile[];
 }
 
+/** One logged part of the classifier prompt (the text is for sizing only, never logged). */
 export interface IntentMessageSection {
   name: string;
+  source: PromptSectionSource;
   chars: number;
   text: string;
 }
+
+const SOURCE_OF_KIND: Record<IntentSourceKind, PromptSectionSource> = {
+  pr_title: 'pr_metadata',
+  pr_description: 'pr_author',
+  linked_issue: 'linked_issue',
+  linked_pr: 'linked_pr',
+  spec: 'spec',
+  plan: 'plan',
+  changed_files: 'changed_files',
+};
 
 /** The classifier's user message: every block is wrapped as untrusted data. */
 export function buildIntentUserMessage(input: IntentMessageInput): {
@@ -102,24 +115,38 @@ export function buildIntentUserMessage(input: IntentMessageInput): {
 } {
   const sections: IntentMessageSection[] = [];
   const parts: string[] = [];
-  const add = (name: string, heading: string, label: string, text: string) => {
-    sections.push({ name, chars: text.length, text });
+  const add = (name: string, source: PromptSectionSource, heading: string, label: string, text: string) => {
+    sections.push({ name, source, chars: text.length, text });
     parts.push(`## ${heading}\n${wrapUntrusted(label, text)}`);
   };
 
-  add('pr_title', 'PR title', 'pr-title', input.title);
+  add('pr_title', 'pr_metadata', 'PR title', 'pr-title', input.title);
   const description = input.description?.trim() ? truncate(input.description, MAX_DESCRIPTION_CHARS) : '';
-  add('pr_description', 'PR description', 'pr-description', description || '(empty)');
+  add('pr_description', 'pr_author', 'PR description', 'pr-description', description || '(empty)');
 
   if (input.sources.length > 0) {
-    const blocks = input.sources.map((s) => {
+    const blocks = input.sources.map((s, i) => {
       const head = `### ${s.kind} ${s.ref} [${s.status}]`;
-      return s.text ? `${head}\n${s.text}` : head;
+      const block = s.text ? `${head}\n${s.text}` : head;
+      // Logged per source so a log shows e.g. "spec 3,120 chars" vs "plan unreachable".
+      sections.push({
+        name: `linked_source_${i + 1}`,
+        source: s.status === 'fetched' ? SOURCE_OF_KIND[s.kind] : 'unresolved_link',
+        chars: block.length,
+        text: block,
+      });
+      return block;
     });
-    add('sources', 'Linked sources', 'linked-sources', blocks.join('\n\n'));
+    parts.push(`## Linked sources\n${wrapUntrusted('linked-sources', blocks.join('\n\n'))}`);
   }
 
-  add('changed_files', 'Changed files (hunk headers only)', 'changed-files', buildChangedFilesSection(input.files) || '(none)');
+  add(
+    'changed_files',
+    'changed_files',
+    'Changed files (hunk headers only)',
+    'changed-files',
+    buildChangedFilesSection(input.files) || '(none)',
+  );
 
   return { message: parts.join('\n\n'), sections };
 }

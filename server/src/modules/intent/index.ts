@@ -1,4 +1,5 @@
 /** Public facade of the intent module: the only file other modules may import. */
+import { randomUUID } from 'node:crypto';
 import { IntentClassification, type PrIntent } from '@devdigest/shared';
 import type { IntentContext } from '@devdigest/reviewer-core';
 import type { Container } from '../../platform/container.js';
@@ -17,6 +18,8 @@ export function createIntentService(container: Container): IntentService {
     fetcher: githubFetcher(container),
     llm: featureModelLlm(container),
     tokens: container.tokenizer,
+    promptLogMode: container.config.promptLog.mode,
+    newId: () => randomUUID(),
   });
 }
 
@@ -76,6 +79,7 @@ function featureModelLlm(container: Container): IntentClassifierLlm {
         tokensIn: result.tokensIn,
         tokensOut: result.tokensOut,
         costUsd: result.costUsd,
+        systemPrompt: system,
       };
     },
   };

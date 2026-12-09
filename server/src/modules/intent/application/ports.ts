@@ -26,13 +26,15 @@ export interface IntentClassifierResult {
   tokensIn: number;
   tokensOut: number;
   costUsd: number | null;
+  /** The system prompt that was sent; used for log sizing only, never logged. */
+  systemPrompt: string;
 }
 
 export interface IntentClassifierLlm {
   /** One structured call of the workspace's `review_intent` feature model. */
   classify(
     workspaceId: string,
-    req: { prId: string; userMessage: string },
+    req: { prId: string; userMessage: string; correlationId: string },
   ): Promise<IntentClassifierResult>;
   /** `provider/model` the workspace would use, for run-log labels. */
   describeModel(workspaceId: string): Promise<string>;

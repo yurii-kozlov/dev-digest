@@ -1,5 +1,6 @@
 import type { IntentSource, PrIntent } from '@devdigest/shared';
 import { NotFoundError } from '../../../platform/errors.js';
+import { buildPromptLogEvent, type PromptLogMode } from '../../../platform/prompt-log.js';
 import {
   MAX_SOURCE_CHARS,
   buildIntentUserMessage,
@@ -43,6 +44,8 @@ export class IntentService {
   private readonly llm: IntentClassifierLlm;
   private readonly tokens: TokenCounter;
   private readonly log?: IntentLog;
+  private readonly promptLogMode: PromptLogMode;
+  private readonly newId: () => string;
 
   constructor(deps: {
     store: IntentStore;
@@ -50,12 +53,18 @@ export class IntentService {
     llm: IntentClassifierLlm;
     tokens: TokenCounter;
     log?: IntentLog;
+    /** Prompt log detail; `verbose` is only ever passed for a local dev API. */
+    promptLogMode?: PromptLogMode;
+    /** Correlation-ID generator (injected: no randomness inside the use case). */
+    newId: () => string;
   }) {
     this.store = deps.store;
     this.fetcher = deps.fetcher;
     this.llm = deps.llm;
     this.tokens = deps.tokens;
     this.log = deps.log;
+    this.promptLogMode = deps.promptLogMode ?? 'standard';
+    this.newId = deps.newId;
   }
 
   /** `provider/model` the intent classifier would use (for run-log labels). */
@@ -70,8 +79,17 @@ export class IntentService {
     return stored ? withStale(stored, pull) : null;
   }
 
-  /** Classify (or re-classify) the PR now and store the result against its head SHA. */
-  async classify(workspaceId: string, prId: string, log: IntentLog | undefined = this.log): Promise<PrIntent> {
+  /**
+   * Classify (or re-classify) the PR now and store the result against its head SHA.
+   * `correlationId` ties this call's log lines to the review run that triggered it;
+   * a manual classify gets a fresh one.
+   */
+  async classify(
+    workspaceId: string,
+    prId: string,
+    log: IntentLog | undefined = this.log,
+    correlationId: string = this.newId(),
+  ): Promise<PrIntent> {
     const started = Date.now();
     const pull = await this.requirePull(workspaceId, prId);
     const files = await this.store.listChangedFiles(prId);
@@ -101,13 +119,7 @@ export class IntentService {
       { kind: 'changed_files', ref: `${files.length} file(s)`, status: 'included', chars: sections.find((s) => s.name === 'changed_files')?.chars ?? 0 },
     ];
 
-    const sectionStats = sections.map((s) => ({
-      name: s.name,
-      chars: s.chars,
-      tokensEst: this.tokens.count(s.text),
-    }));
-
-    const res = await this.llm.classify(workspaceId, { prId, userMessage: message });
+    const res = await this.llm.classify(workspaceId, { prId, userMessage: message, correlationId });
 
     const descriptionEmpty = description === null;
     const confidence = finalizeConfidence(res.data.confidence, {
@@ -133,14 +145,33 @@ export class IntentService {
     };
     await this.store.upsert(prId, record);
 
+    // Structure only: section names, sources and sizes. Never PR text, fetched
+    // issue/spec/plan content or diff (see platform/prompt-log.ts).
     log?.info(
       {
+        ...buildPromptLogEvent({
+          correlationId,
+          call: 'intent_classifier',
+          provider: res.provider,
+          model: res.model,
+          mode: this.promptLogMode,
+          sections: [
+            { name: 'system', source: 'template', text: res.systemPrompt },
+            ...sections.map((s) => ({ name: s.name, source: s.source, text: s.text })),
+          ],
+          countTokens: (t) => this.tokens.count(t),
+        }),
+        prId,
+      },
+      'prompt: assembled',
+    );
+    log?.info(
+      {
+        correlationId,
         prId,
         call: 'intent_classifier',
         provider: res.provider,
         model: res.model,
-        sections: sectionStats,
-        tokensEst: this.tokens.count(message),
         tokensIn: res.tokensIn,
         tokensOut: res.tokensOut,
         costUsd: res.costUsd,
@@ -172,13 +203,17 @@ export class IntentService {
     workspaceId: string,
     prId: string,
     log: IntentLog | undefined = this.log,
+    correlationId: string = this.newId(),
   ): Promise<{ intent: PrIntent | null; derived: boolean }> {
     try {
       const existing = await this.get(workspaceId, prId);
       if (existing) return { intent: existing, derived: false };
-      return { intent: await this.classify(workspaceId, prId, log), derived: true };
+      return { intent: await this.classify(workspaceId, prId, log, correlationId), derived: true };
     } catch (err) {
-      log?.warn({ prId, err: (err as Error).message }, 'intent: derive failed, reviewing without intent');
+      log?.warn(
+        { correlationId, prId, err: (err as Error).message },
+        'intent: derive failed, reviewing without intent',
+      );
       return { intent: null, derived: false };
     }
   }

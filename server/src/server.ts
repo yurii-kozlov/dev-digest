@@ -28,6 +28,14 @@ async function main() {
   try {
     await app.listen({ port: config.apiPort, host: config.apiHost });
     app.log.info(`DevDigest API listening on http://${config.apiHost}:${config.apiPort}`);
+    if (config.promptLog.mode === 'verbose') {
+      app.log.warn('Prompt logs: VERBOSE (local only) — fingerprints + template previews, never diff/spec/PR content');
+    } else if (config.promptLog.verboseRefused) {
+      app.log.warn(
+        { reason: config.promptLog.verboseRefused },
+        'DEVDIGEST_PROMPT_LOG=verbose ignored: verbose prompt logs are local-only',
+      );
+    }
     if (config.apiHost !== '127.0.0.1' && config.apiHost !== 'localhost' && config.apiHost !== '::1') {
       app.log.warn(
         `API_HOST=${config.apiHost} — the API has no authentication and is now reachable beyond this machine`,
