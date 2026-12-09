@@ -50,3 +50,4 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->
+- 2026-12-09 · Smart Diff takes findings from the single newest review, but a multi-agent run writes one review per agent — on PR #482 the newest review has 0 findings while older ones have 5, so the diff shows no markers · consider "all reviews of the latest run batch" (no batch id today) · `server/src/modules/reviews/repository/review.repo.ts latestReviewFindingAnchors`
