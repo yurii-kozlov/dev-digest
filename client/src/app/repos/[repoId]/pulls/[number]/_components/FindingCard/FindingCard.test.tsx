@@ -57,4 +57,15 @@ describe("FindingCard (smoke, both themes)", () => {
     fireEvent.click(screen.getByText("Dismiss"));
     expect(onAction).toHaveBeenCalledWith("dismiss");
   });
+
+  it("shows the Out of scope badge only for out_of_scope findings", () => {
+    const { rerender } = renderWithIntl(<FindingCard f={FINDING} onAction={() => {}} />);
+    expect(screen.queryByText("Out of scope")).not.toBeInTheDocument();
+    rerender(
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+        <FindingCard f={{ ...FINDING, kind: "out_of_scope" }} onAction={() => {}} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("Out of scope")).toBeInTheDocument();
+  });
 });
