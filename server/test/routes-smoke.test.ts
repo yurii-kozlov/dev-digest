@@ -103,4 +103,12 @@ describe('routes (no DB)', () => {
     expect(res.json().error.message).not.toBe('Internal error');
     await app.close();
   });
+
+  it('GET /pulls/:id/smart-diff with a non-uuid id → 4xx validation error', async () => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/pulls/not-a-uuid/smart-diff' });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect(res.statusCode).toBeLessThan(500);
+    await app.close();
+  });
 });
