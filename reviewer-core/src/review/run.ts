@@ -7,8 +7,9 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt, type SkillBlock } from '../prompt.js';
+import { assemblePrompt, type IntentContext, type SkillBlock } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
+import { applyScopeFilter, scopeModeFor, type ScopeMode, type ScopeSuppressed } from './scope-filter.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
 /**
@@ -71,6 +72,11 @@ export interface ReviewInput {
   /** PR author's description/body (untrusted; truncated + delimiter-wrapped in
       the prompt). Empty/undefined → section omitted. */
   prDescription?: string;
+  /**
+   * The PR's derived intent (M3). Injected into the prompt and used to filter
+   * out-of-scope findings after grounding. Undefined → no scope behaviour.
+   */
+  intent?: IntentContext;
   /** Task framing line, e.g. "Review PR #482 …". */
   task?: string;
   /** Override the structured-output retry budget. */
@@ -103,6 +109,8 @@ export interface ReviewOutcome {
   mode: ReviewMode;
   /** Prompt assembly (for the run trace). Single-pass: the one call; map-reduce: the whole-diff assembly. */
   assembly: PromptAssembly;
+  /** Scope filter result (M3): mode used, findings it suppressed, serious ones collapsed. */
+  scope: { mode: ScopeMode; suppressed: ScopeSuppressed[]; collapsed: number };
   /** Per-chunk labels (for the run trace's tool_calls). */
   chunks: { label: string }[];
   tokensIn: number;
@@ -135,6 +143,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     callers: input.callers,
     repoMap: input.repoMap,
     prDescription: input.prDescription,
+    intent: input.intent,
     task: input.task,
   };
 
@@ -201,15 +210,29 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   }
   emit('result', `Citation grounding: ${grounding}`);
 
-  // Score is derived from the findings that SURVIVED grounding (not the model's
-  // self-reported number, and not the pre-grounding set) so the score, the
-  // findings list, and the deterministic event always agree.
+  // Scope filter (M3): after grounding, so it can only remove or merge grounded findings.
+  const scopeMode = scopeModeFor(input.intent);
+  const scoped = applyScopeFilter(ground.kept, scopeMode);
+  for (const d of scoped.suppressed) {
+    emit('info', `scope filter dropped "${d.finding.title}": ${d.reason}`);
+  }
+  if (scopeMode !== 'off') {
+    emit(
+      'result',
+      `Scope filter (${scopeMode}): ${scoped.suppressed.length} suppressed, ${scoped.collapsed} collapsed`,
+    );
+  }
+
+  // Score is derived from the findings that SURVIVED grounding and the scope
+  // filter (not the model's self-reported number, and not the pre-filter set) so
+  // the score, the findings list, and the deterministic event always agree.
   return {
-    review: { ...merged, findings: ground.kept, score: scoreFromFindings(ground.kept) },
+    review: { ...merged, findings: scoped.kept, score: scoreFromFindings(scoped.kept) },
     grounding,
     dropped: ground.dropped,
     mode,
     assembly,
+    scope: { mode: scopeMode, suppressed: scoped.suppressed, collapsed: scoped.collapsed },
     chunks: chunks.map((c) => ({ label: c.label })),
     tokensIn,
     tokensOut,

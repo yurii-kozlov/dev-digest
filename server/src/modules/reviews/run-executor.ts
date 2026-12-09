@@ -1,6 +1,11 @@
 import type { Container } from '../../platform/container.js';
-import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import type { PrIntent, Provider, PromptAssembly, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import {
+  reviewPullRequest,
+  countBlockers,
+  scopeModeFor,
+  type IntentContext,
+} from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
@@ -9,6 +14,7 @@ import { REVIEW_STRATEGY } from './constants.js';
 import { skillTokenStats, taskLine } from './helpers.js';
 import { loadAgentSkillBlocks } from '../skills/index.js';
 import { loadDiff } from './diff-loader.js';
+import { createIntentService, toIntentContext } from '../intent/index.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -109,6 +115,19 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // M3 — PR intent. Reuse the stored one (even when stale: never silently
+    // overwritten), else derive it now. Best-effort: a failure never fails the
+    // review, it just runs without intent. Shared pre-work → fanned out to all runs.
+    const intentService = createIntentService(this.container);
+    const intentModel = await intentService.describeModel(workspaceId).catch(() => 'unknown model');
+    const ensured = await runLog.step(
+      `Deriving PR intent (${intentModel})`,
+      () => intentService.ensureForReview(workspaceId, pull.id, logger),
+      { kind: 'tool' },
+    );
+    const intent = ensured.intent ? toIntentContext(ensured.intent) : undefined;
+    runLog.info(describeIntent(ensured.intent, ensured.derived));
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -116,7 +135,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent, logger);
         logger?.info(
           {
             runId,
@@ -151,6 +170,8 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intent?: IntentContext,
+    logger?: Logger,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -220,6 +241,9 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // M3 — derived PR intent: injected into the prompt and used by the scope
+        // filter after grounding. Omitted when none could be derived.
+        ...(intent ? { intent } : {}),
         ...(skillBlocks.length > 0
           ? {
               skills: skillBlocks.map(({ name, description, body }) => ({ name, description, body })),
@@ -233,6 +257,23 @@ export class ReviewRunExecutor {
         },
       });
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
+
+      // Structure-only log of what the prompt was made of: section sizes, never content.
+      logger?.info(
+        {
+          runId,
+          call: 'review',
+          provider: agent.provider,
+          model: agent.model,
+          sections: promptSections(outcome.assembly, (text) => this.container.tokenizer.count(text)),
+          scope: {
+            mode: outcome.scope.mode,
+            suppressed: outcome.scope.suppressed.length,
+            collapsed: outcome.scope.collapsed,
+          },
+        },
+        'review: prompt components',
+      );
 
       const keptFindings = outcome.review.findings;
 
@@ -467,4 +508,37 @@ export class ReviewRunExecutor {
       log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
     };
   }
+}
+
+/** One run-log line summarising where the intent came from and how it will be used. */
+function describeIntent(intent: PrIntent | null, derived: boolean): string {
+  if (!intent) return 'intent: none · scope mode=off';
+  const state = derived ? 'derived' : intent.stale ? 'stale' : 'reused';
+  const count = (status: string) => intent.sources.filter((s) => s.status === status).length;
+  const mode = scopeModeFor(toIntentContext(intent));
+  return (
+    `intent: ${state} · confidence=${intent.confidence} · ` +
+    `sources=${count('fetched')}/${count('unreachable')}/${count('unsupported')} (fetched/unreachable/unsupported) · scope mode=${mode}`
+  );
+}
+
+/** Prompt sections present in an assembly, with sizes only (no content, for logs). */
+function promptSections(
+  a: PromptAssembly,
+  tokens: (text: string) => number,
+): { name: string; chars: number; tokensEst: number }[] {
+  const named: [string, string | null | undefined][] = [
+    ['system', a.system],
+    ['pr_description', a.pr_description],
+    ['intent', a.intent],
+    ['skills', a.skills],
+    ['memory', a.memory],
+    ['repo_map', a.repo_map],
+    ['specs', a.specs],
+    ['callers', a.callers],
+    ['user', a.user],
+  ];
+  return named
+    .filter((n): n is [string, string] => typeof n[1] === 'string' && n[1].length > 0)
+    .map(([name, text]) => ({ name, chars: text.length, tokensEst: tokens(text) }));
 }

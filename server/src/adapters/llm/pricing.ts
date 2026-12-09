@@ -31,6 +31,8 @@ const PRICING: Record<string, Price> = {
   'deepseek/deepseek-v4-flash': { in: 0.14, out: 0.28 },
   'z-ai/glm-4.7-flashx': { in: 0.15, out: 0.4 },
   'minimax/minimax-m2.5': { in: 0.3, out: 1.2 },
+  // M3 intent classifier default (approximate; confirm on openrouter.ai/models).
+  'google/gemini-3.1-flash-lite': { in: 0.125, out: 0.75 },
   'z-ai/glm-5.1': { in: 0.6, out: 2.2 },
 };
 

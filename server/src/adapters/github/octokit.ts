@@ -15,6 +15,7 @@ import type {
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
 const TIMEOUT = 30_000;
+const MAX_FILE_BYTES = 200 * 1024;
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -361,6 +362,26 @@ export class OctokitGitHubClient implements GitHubClient {
       body: res.data.body,
       state: res.data.state,
     };
+  }
+
+  async getFileContent(repo: RepoRef, path: string, ref: string): Promise<string> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.repos.getContent({ owner: repo.owner, repo: repo.name, path, ref }),
+        TIMEOUT,
+      ),
+    );
+    const data = res.data;
+    if (Array.isArray(data) || data.type !== 'file') {
+      throw new Error(`${path} is not a file`);
+    }
+    if (data.size > MAX_FILE_BYTES) {
+      throw new Error(`${path} is too large (${data.size} bytes)`);
+    }
+    if (!('content' in data) || typeof data.content !== 'string') {
+      throw new Error(`${path} has no inline content`);
+    }
+    return Buffer.from(data.content, 'base64').toString('utf8');
   }
 
   async currentLogin(): Promise<string> {

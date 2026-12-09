@@ -1,4 +1,5 @@
 {
+  "outOfScope": "Out of scope",
   "finding": {
     "accepted": "accepted",
     "dismissed": "dismissed",

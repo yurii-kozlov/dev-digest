@@ -1,0 +1,39 @@
+{
+  "title": "Intent",
+  "reclassify": "Re-classify",
+  "classify": "Classify intent",
+  "classifying": "Classifying…",
+  "inScope": "In scope",
+  "outOfScope": "Out of scope",
+  "riskAreas": "Risk areas",
+  "stale": "Stale",
+  "staleHint": "PR head moved since classification",
+  "confidence": {
+    "high": "High confidence",
+    "medium": "Medium confidence",
+    "low": "Low confidence"
+  },
+  "missingContext": "Missing context ({count})",
+  "sources": "Sources",
+  "sourceStatus": {
+    "fetched": "fetched",
+    "included": "included",
+    "unreachable": "unreachable",
+    "unsupported": "unsupported"
+  },
+  "sourceKind": {
+    "pr_title": "PR title",
+    "pr_description": "PR description",
+    "linked_issue": "Issue",
+    "linked_pr": "Pull request",
+    "spec": "Spec",
+    "plan": "Plan",
+    "changed_files": "Changed files"
+  },
+  "none": "none stated",
+  "empty": "No intent derived yet",
+  "emptyHint": "Classify the PR's purpose and scope before reviewing it.",
+  "error": "Could not load the PR intent.",
+  "retry": "Retry",
+  "outOfScopeBadge": "Out of scope"
+}

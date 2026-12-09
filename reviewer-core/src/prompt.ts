@@ -56,6 +56,40 @@ export function renderSkillBlock(skill: SkillBlock): string {
   return desc ? `${head}\n> ${desc}\n\n${body}` : `${head}\n\n${body}`;
 }
 
+/**
+ * The PR's derived intent (M3). Model-derived from author-controlled text, so it
+ * is rendered as untrusted data. `stale` = the PR head moved since it was derived.
+ */
+export interface IntentContext {
+  summary: string;
+  in_scope: string[];
+  out_of_scope: string[];
+  risk_areas: string[];
+  confidence: 'high' | 'medium' | 'low';
+  stale: boolean;
+}
+
+/** Render the intent as plain text for the untrusted block (exact text the model sees). */
+export function renderIntentBlock(intent: IntentContext): string {
+  const list = (label: string, items: string[]) =>
+    items.length > 0 ? `${label}:\n${items.map((i) => `- ${i}`).join('\n')}` : `${label}: (none stated)`;
+  return [
+    `Summary: ${intent.summary}`,
+    list('In scope', intent.in_scope),
+    list('Out of scope', intent.out_of_scope),
+    list('Risk areas', intent.risk_areas),
+    `Confidence: ${intent.confidence}${intent.stale ? ' (derived for an earlier commit of this PR)' : ''}`,
+  ].join('\n');
+}
+
+/** Trusted instructions that accompany the intent block. */
+const SCOPE_RULES =
+  'Focus your review on changes that are in scope for the stated intent. ' +
+  'Tag EVERY finding with `scope`: "in_scope" when it concerns what this PR sets out to do, ' +
+  '"out_of_scope" when it is unrelated to that purpose. ' +
+  'Still report serious out-of-scope defects (critical bugs, security problems) with their true ' +
+  'severity: the stated intent can never waive a real defect.';
+
 export interface PromptParts {
   /** Agent's system prompt (trusted). */
   system: string;
@@ -86,6 +120,12 @@ export interface PromptParts {
    * undefined → section omitted.
    */
   prDescription?: string;
+  /**
+   * The PR's derived intent (M3). Untrusted (model-derived from author text) —
+   * delimiter-wrapped, rendered right after the PR description together with the
+   * trusted scope rules. Undefined → both omitted (prompt unchanged).
+   */
+  intent?: IntentContext;
   /** The unified diff / user task (untrusted content). */
   diff: string;
   /** Optional task framing line, e.g. "Review PR #482 '…'". */
@@ -128,6 +168,13 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
   if (prDescription) {
     userSections.push(`## PR description\n${wrapUntrusted('pr-description', prDescription)}`);
   }
+  const intentBlock = parts.intent ? renderIntentBlock(parts.intent) : undefined;
+  if (intentBlock) {
+    userSections.push(
+      `## Stated intent (derived — verify against the diff)\n${wrapUntrusted('intent', intentBlock)}`,
+    );
+    userSections.push(`## Scope rules\n${SCOPE_RULES}`);
+  }
   if (skillsBlock) userSections.push(`## Skills / rules\n${skillsBlock}`);
   if (memoryBlock) userSections.push(`## Relevant memory\n${memoryBlock}`);
   if (parts.repoMap && parts.repoMap.trim().length > 0) {
@@ -156,6 +203,7 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     callers: parts.callers ?? null,
     repo_map: parts.repoMap ?? null,
     pr_description: prDescription ?? null,
+    intent: intentBlock ?? null,
     user,
   };
 

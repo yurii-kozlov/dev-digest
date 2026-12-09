@@ -12,6 +12,7 @@ import {
   CategoryTag,
   MonoLink,
   ConfidenceNum,
+  Badge,
   Button,
   Markdown,
   type Severity,
@@ -61,6 +62,11 @@ export function FindingCard({
           <div style={s.titleRow}>
             <span style={s.title(muted, dismissed)}>{f.title}</span>
             <CategoryTag category={f.category as Category} />
+            {f.kind === "out_of_scope" && (
+              <Badge icon="AlertTriangle" color="var(--warn)" bg="transparent">
+                {t("outOfScope")}
+              </Badge>
+            )}
             {accepted && <span style={s.acceptedTag}>{t("finding.accepted")}</span>}
             {dismissed && <span style={s.dismissedTag}>{t("finding.dismissed")}</span>}
           </div>
