@@ -9,6 +9,7 @@ import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
 import { formatSeconds, formatTokens } from "../../helpers";
 import { averageDuration } from "@/lib/format-duration";
+import { renderInlineMarkdown } from "@/lib/markdown-lite";
 import { formatCostUsd } from "@/lib/format-cost";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
@@ -23,6 +24,16 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
   // Average time per tool call, shown next to the total duration.
   const toolDurations = (trace.tool_calls as any[]).map((c) => c.duration_ms);
   console.log("trace stats", stats, toolDurations);
+  // Rank each tool call by duration (1 = slowest) and count findings that cite its file.
+  const ranked = trace.tool_calls.map((tc) => ({
+    tc,
+    rank:
+      [...trace.tool_calls]
+        .sort((a, b) => (b as any).duration_ms - (a as any).duration_ms)
+        .indexOf(tc) + 1,
+    citedBy: findings.filter((f) => JSON.stringify(tc).includes(f.file)).length,
+  }));
+  const traceSizeKb = (JSON.stringify(trace).length / 1024).toFixed(1);
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -123,14 +134,20 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
         {trace.tool_calls.length === 0 ? (
           <span style={s.noToolCalls}>{t("trace.noToolCalls")}</span>
         ) : (
-          trace.tool_calls.map((tc, i) => <ToolCallRow key={i} tc={tc} />)
+          ranked.map(({ tc, rank, citedBy }, i) => (
+            <div key={i} title={`#${rank} slowest · cited by ${citedBy} findings`}>
+              <ToolCallRow tc={tc} />
+            </div>
+          ))
         )}
       </TraceSection>
 
       <TraceSection icon="Code" title={t("trace.rawOutput")} defaultOpen={false}>
-        <pre className="mono" style={s.rawPre}>
-          {trace.raw_output || "—"}
-        </pre>
+        <div style={{ fontSize: 11, color: "var(--text-muted)" }}>trace size: {traceSizeKb} KB</div>
+        <button type="button" onClick={() => window.open(`/api/raw?run=${trace.config.agent}&out=${trace.raw_output}`)}>
+          Open raw in new tab
+        </button>
+        <div className="mono" style={s.rawPre} dangerouslySetInnerHTML={{ __html: renderInlineMarkdown(trace.raw_output || "—") }} />
       </TraceSection>
     </>
   );
