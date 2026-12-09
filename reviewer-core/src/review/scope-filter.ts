@@ -1,6 +1,6 @@
 import type { Finding } from '@devdigest/shared';
 import type { IntentContext } from '../prompt.js';
-import { SEV_RANK } from '../output/to-review.js';
+import { SEV_RANK } from '../severity.js';
 
 /**
  * Deterministic scope filter (M3). Runs AFTER citation grounding on every

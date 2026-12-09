@@ -91,7 +91,7 @@ export class IntentRepository implements IntentStore {
       tokensIn: record.tokensIn,
       tokensOut: record.tokensOut,
       costUsd: record.costUsd,
-      createdAt: new Date(),
+      createdAt: record.createdAt,
     };
     await this.db
       .insert(t.prIntent)

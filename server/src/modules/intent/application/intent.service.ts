@@ -8,6 +8,7 @@ import {
   isStale,
   mergeMissingContext,
   truncate,
+  clip,
   type IntentMessageSource,
   type IntentPull,
   type IntentRecord,
@@ -29,6 +30,19 @@ const repoLabel = (r: RepoName) => `${r.owner}/${r.name}`;
 const sameRepo = (a: RepoName, b: RepoName) =>
   a.owner.toLowerCase() === b.owner.toLowerCase() && a.name.toLowerCase() === b.name.toLowerCase();
 
+/**
+ * Only the PR's own repository is read. A description can name any `owner/repo`,
+ * and the GitHub token may reach private repos the PR has nothing to do with;
+ * their content must not flow into a third-party LLM, the DB or the UI.
+ */
+function otherRepo(kind: IntentSource['kind'], ref: string) {
+  const note = "another repository: only the PR's own repository is read";
+  return {
+    source: { kind, ref, status: 'unsupported' as const, note },
+    message: { kind, ref, status: 'unsupported' as const },
+  };
+}
+
 function withStale(stored: StoredIntent, pull: IntentPull): PrIntent {
   return { ...stored, stale: isStale(stored.head_sha, pull.headSha) };
 }
@@ -46,6 +60,7 @@ export class IntentService {
   private readonly log?: IntentLog;
   private readonly promptLogMode: PromptLogMode;
   private readonly newId: () => string;
+  private readonly now: () => Date;
 
   constructor(deps: {
     store: IntentStore;
@@ -57,6 +72,8 @@ export class IntentService {
     promptLogMode?: PromptLogMode;
     /** Correlation-ID generator (injected: no randomness inside the use case). */
     newId: () => string;
+    /** Clock (injected, like newId), so the stored and returned created_at agree. */
+    now: () => Date;
   }) {
     this.store = deps.store;
     this.fetcher = deps.fetcher;
@@ -65,6 +82,7 @@ export class IntentService {
     this.log = deps.log;
     this.promptLogMode = deps.promptLogMode ?? 'standard';
     this.newId = deps.newId;
+    this.now = deps.now;
   }
 
   /** `provider/model` the intent classifier would use (for run-log labels). */
@@ -135,6 +153,7 @@ export class IntentService {
 
     const record: IntentRecord = {
       classification,
+      createdAt: this.now(),
       sources,
       headSha: pull.headSha,
       provider: res.provider,
@@ -190,7 +209,7 @@ export class IntentService {
       provider: res.provider,
       model: res.model,
       stale: false,
-      created_at: new Date().toISOString(),
+      created_at: record.createdAt.toISOString(),
     };
   }
 
@@ -231,10 +250,10 @@ export class IntentService {
   ): Promise<{ source: IntentSource; message: IntentMessageSource } | null> {
     if (ref.type === 'unsupported') {
       const source: IntentSource = {
-        kind: 'spec',
-        ref: truncate(ref.url, MAX_REF_CHARS),
+        kind: 'other',
+        ref: clip(ref.url, MAX_REF_CHARS),
         status: 'unsupported',
-        note: truncate(ref.reason, MAX_NOTE_CHARS),
+        note: clip(ref.reason, MAX_NOTE_CHARS),
       };
       return { source, message: { kind: source.kind, ref: source.ref, status: 'unsupported' } };
     }
@@ -242,7 +261,8 @@ export class IntentService {
     if (ref.type === 'issue') {
       const repo = ref.repo ?? pull.repo;
       if (sameRepo(repo, pull.repo) && ref.number === pull.number) return null;
-      const label = `${repoLabel(repo)}#${ref.number}`;
+      const label = clip(`${repoLabel(repo)}#${ref.number}`, MAX_REF_CHARS);
+      if (!sameRepo(repo, pull.repo)) return otherRepo(ref.kind, label);
       try {
         const issue = await this.fetcher.fetchIssue({ repo, number: ref.number });
         const text = truncate(`${issue.title}\n\n${issue.body}`.trim(), MAX_SOURCE_CHARS);
@@ -255,20 +275,21 @@ export class IntentService {
       }
     }
 
-    const label = `${repoLabel(ref.repo)}@${ref.ref}:${ref.path}`;
+    const label = clip(`${repoLabel(ref.repo)}@${ref.ref}:${ref.path}`, MAX_REF_CHARS);
+    if (!sameRepo(ref.repo, pull.repo)) return otherRepo(ref.sourceKind, label);
     try {
       const text = truncate(await this.fetcher.fetchFile({ repo: ref.repo, ref: ref.ref, path: ref.path }), MAX_SOURCE_CHARS);
       return {
-        source: { kind: ref.sourceKind, ref: truncate(label, MAX_REF_CHARS), status: 'fetched', chars: text.length },
-        message: { kind: ref.sourceKind, ref: truncate(label, MAX_REF_CHARS), status: 'fetched', text },
+        source: { kind: ref.sourceKind, ref: label, status: 'fetched', chars: text.length },
+        message: { kind: ref.sourceKind, ref: label, status: 'fetched', text },
       };
     } catch (err) {
-      return this.unreachable(ref.sourceKind, truncate(label, MAX_REF_CHARS), err);
+      return this.unreachable(ref.sourceKind, label, err);
     }
   }
 
   private unreachable(kind: IntentSource['kind'], ref: string, err: unknown) {
-    const note = truncate((err as Error).message ?? 'fetch failed', MAX_NOTE_CHARS);
+    const note = clip((err as Error).message ?? 'fetch failed', MAX_NOTE_CHARS);
     return {
       source: { kind, ref, status: 'unreachable' as const, note },
       message: { kind, ref, status: 'unreachable' as const },

@@ -28,7 +28,8 @@
     "linked_pr": "Pull request",
     "spec": "Spec",
     "plan": "Plan",
-    "changed_files": "Changed files"
+    "changed_files": "Changed files",
+    "other": "Link"
   },
   "none": "none stated",
   "empty": "No intent derived yet",

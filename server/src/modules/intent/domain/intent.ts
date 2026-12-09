@@ -40,6 +40,8 @@ export type StoredIntent = Omit<PrIntent, 'stale'>;
 /** What the repository persists on top of the classification. */
 export interface IntentRecord {
   classification: IntentClassification;
+  /** One timestamp for the stored row and the returned DTO. */
+  createdAt: Date;
   sources: IntentSource[];
   headSha: string;
   provider: string;
@@ -51,8 +53,18 @@ export interface IntentRecord {
 
 // ---- pure helpers ----------------------------------------------------------
 
+const TRUNCATION_MARKER = '\n[truncated]';
+
+/** Cut long multi-line content to at most `max` chars, marker included. */
 export function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max)}\n[truncated]` : text;
+  if (text.length <= max) return text;
+  if (max <= TRUNCATION_MARKER.length) return text.slice(0, max);
+  return `${text.slice(0, max - TRUNCATION_MARKER.length)}${TRUNCATION_MARKER}`;
+}
+
+/** Cut a one-line value (a ref, a note) to at most `max` chars, ellipsis included. */
+export function clip(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1))}…`;
 }
 
 /** Hunk header lines (`@@ -a,b +c,d @@ context`) of a patch; bodies are never kept. */
@@ -106,6 +118,7 @@ const SOURCE_OF_KIND: Record<IntentSourceKind, PromptSectionSource> = {
   spec: 'spec',
   plan: 'plan',
   changed_files: 'changed_files',
+  other: 'unresolved_link',
 };
 
 /** The classifier's user message: every block is wrapped as untrusted data. */

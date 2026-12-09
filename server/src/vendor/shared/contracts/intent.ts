@@ -10,6 +10,7 @@ export const IntentConfidence = z.enum(['high', 'medium', 'low']);
 export type IntentConfidence = z.infer<typeof IntentConfidence>;
 
 export const IntentSourceKind = z.enum([
+  // 'other' = a link the classifier did not read (non-GitHub host, other repo, …)
   'pr_title',
   'pr_description',
   'linked_issue',
@@ -17,6 +18,7 @@ export const IntentSourceKind = z.enum([
   'spec',
   'plan',
   'changed_files',
+  'other',
 ]);
 export type IntentSourceKind = z.infer<typeof IntentSourceKind>;
 

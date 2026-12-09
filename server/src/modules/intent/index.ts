@@ -20,6 +20,7 @@ export function createIntentService(container: Container): IntentService {
     tokens: container.tokenizer,
     promptLogMode: container.config.promptLog.mode,
     newId: () => randomUUID(),
+    now: () => new Date(),
   });
 }
 
