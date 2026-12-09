@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PrMeta, PrDetail, GitHubClient, PrReviewComment } from '@devdigest/shared';
 import { PrCommentInput } from '@devdigest/shared';
 import * as t from '../../db/schema.js';
@@ -287,4 +287,16 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     },
   );
+
+  // Search a PR's changed files by path fragment (Files changed filter box).
+  app.get('/pulls/:id/files/search', async (req) => {
+    const { id } = req.params as { id: string };
+    const { q = '' } = req.query as { q?: string };
+    const result = await container.db.execute(
+      sql.raw(
+        `SELECT path, additions, deletions, patch FROM pr_files WHERE pr_id = '${id}' AND path ILIKE '%${q}%' ORDER BY path`,
+      ),
+    );
+    return result;
+  });
 }
