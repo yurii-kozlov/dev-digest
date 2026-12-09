@@ -3,9 +3,13 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
+import { Icon, SEV, type Severity } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import { worstSeverity } from "../findings";
+import { s, lineRowFor, lineSignFor, findingStripeFor, findingLabelFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -14,12 +18,18 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  findings,
+  renderFinding,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  /** Review findings anchored to this line. */
+  findings?: FindingRecord[];
+  renderFinding?: (f: FindingRecord) => React.ReactNode;
 }) {
+  const t = useTranslations("shell");
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
 
@@ -35,13 +45,18 @@ export function CodeLine({
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
 
+  const lineFindings = renderFinding ? (findings ?? []) : [];
+  const worst = worstSeverity(lineFindings);
+  const sev = worst ? SEV[worst as Severity] : undefined;
+  const SevIcon = sev ? Icon[sev.icon] : null;
+
   return (
     <div
       style={cs.rowWrap}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={sev ? { ...lineRowFor(ln.kind), ...findingStripeFor(sev.c) } : lineRowFor(ln.kind)}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -62,7 +77,21 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {sev && worst && SevIcon && (
+          <span style={findingLabelFor(sev.c)}>
+            <SevIcon size={11} />
+            {t(`diffViewer.findingLabel.${worst}`)}
+          </span>
+        )}
       </div>
+
+      {renderFinding && lineFindings.length > 0 && (
+        <div style={cs.thread}>
+          {lineFindings.map((f) => (
+            <React.Fragment key={f.id}>{renderFinding(f)}</React.Fragment>
+          ))}
+        </div>
+      )}
 
       {commenting &&
         commenting.showComments &&
