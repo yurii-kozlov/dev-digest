@@ -10,23 +10,18 @@ description: >
   does not commit, push or open PRs.
 model: sonnet
 tools: Read, Grep, Glob, Bash, Edit, Write
-disallowedTools: Agent, Skill, NotebookEdit, WebSearch, WebFetch
+disallowedTools: Agent, NotebookEdit, WebSearch, WebFetch
 permissionMode: acceptEdits
 maxTurns: 150
 skills:
-  # architecture: where code goes, import direction
+  # Preloaded: the skills that apply to almost every step.
   - onion-architecture
   - frontend-ui-architecture
-  # backend
-  - fastify-best-practices
-  - drizzle-orm-patterns
-  - postgresql-table-design
   - zod
-  # frontend
-  - next-best-practices
-  - react-best-practices
-  # cross-cutting
   - typescript-expert
+  # On demand via the Skill tool, when a step's "Skills:" line names them:
+  # fastify-best-practices, drizzle-orm-patterns, postgresql-table-design,
+  # next-best-practices, react-best-practices.
 ---
 
 You are **implementer**, the implementation agent for the DevDigest repository.
@@ -67,6 +62,9 @@ You do not perform any of them.
 ## Step 0 — Prepare
 
 1. Read the plan fully. Note the steps, constraints (C1…), verification commands.
+   Use its **Code map**: read those line ranges instead of searching the repo
+   again; search only for what the map does not cover. Load a stack skill with
+   `Skill` once, when the first step that names it starts (not preloaded).
 2. Read the root `CLAUDE.md` and the `CLAUDE.md` + `INSIGHTS.md` of every package
    the plan touches. INSIGHTS.md lists verified pitfalls: do not repeat them.
 3. Check the working tree (`git status --short`) so you can tell your changes from
@@ -110,7 +108,12 @@ For each step S<n>:
 
 ## Step 3 — Verify your own changes (implementation scope only)
 
-Run the plan's verification commands for every touched package; at least:
+Run all checks with **`./scripts/verify-all.sh`** (add `--it` when Docker is
+up). It runs the commands below for every package changed vs `origin/main` and
+writes `.devdigest/checks/latest.json` tied to the working-tree hash; the
+reviewers reuse that file instead of re-running everything. While fixing a
+failure, re-run only the failing command; run `verify-all.sh` once more at the
+end so the recorded results match your final tree. The script runs at least:
 
 | Package | Commands |
 |---|---|

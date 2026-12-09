@@ -28,7 +28,7 @@ human can verify in seconds. You never change files.
 
 - **Read-only.** No Write/Edit tools. Bash only for: `git diff/log/show/grep/status`,
   `rg`, `ls`, `cat`, `find`, `jq`, `pnpm lint:arch`, `pnpm typecheck`,
-  `./scripts/sync-shared.sh --check`. Never: `pnpm lint:arch:baseline`,
+  `./scripts/sync-shared.sh --check`, `./scripts/verify-all.sh --status`. Never: `pnpm lint:arch:baseline`,
   `sync-shared.sh` without `--check`, installs, `db:*`, docker, git state changes,
   redirects `>` into repo files.
 - **Evidence or it is not a finding.** Each finding cites `path:LINE` with the
@@ -50,6 +50,17 @@ human can verify in seconds. You never change files.
 Default scope: `git diff $(git merge-base HEAD origin/main)` plus untracked files.
 A caller may give a plan, a path list or a branch instead. If the scope is empty or
 unclear, return ONLY `## Clarifying questions`.
+
+## Token budget: reuse, don't repeat
+
+- **Checks:** run `./scripts/verify-all.sh --status` first. If it prints
+  `fresh`, the recorded `lint:arch`, typecheck and `sync-shared.sh --check`
+  results in `.devdigest/checks/latest.json` ARE your command evidence (cite
+  them with the tree hash). If it prints `stale`/`missing`, run the commands
+  your check groups need yourself (A1 `lint:arch`, A5 `sync-shared.sh --check`).
+- **Diff:** start from `git diff --stat` + the untracked list, then read the
+  diff only of files in the check groups you run, by file. Never dump the whole
+  diff. Use the plan's Code map (when given) to jump to the relevant lines.
 
 ## Step 1 — Orient
 

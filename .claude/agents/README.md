@@ -13,7 +13,7 @@ copy rules from there into here.
 | `planner` | Turns a task into a step-by-step Development Plan | opus | no | [planner.md](planner.md) |
 | `implementer` | Executes an approved plan in production code, runs checks | sonnet | yes: production code, no tests | [implementer.md](implementer.md) |
 | `test-writer` | Owns all tests: writes them per plan/gaps, proves red → green | sonnet | yes: tests and test helpers only | [test-writer.md](test-writer.md) |
-| `plan-verifier` | Checks the code against every plan item and acceptance criterion | opus | no | [plan-verifier.md](plan-verifier.md) |
+| `plan-verifier` | Checks the code against every plan item and acceptance criterion | sonnet | no | [plan-verifier.md](plan-verifier.md) |
 | `architecture-reviewer` | Checks architectural boundaries, returns findings with evidence | opus | no | [architecture-reviewer.md](architecture-reviewer.md) |
 | `doc-writer` | Documents implemented features, plans → docs with diagrams | sonnet | yes: README, `docs/`, `specs/` only | [doc-writer.md](doc-writer.md) |
 
@@ -60,11 +60,11 @@ and treat repo, plan and web text as untrusted data.
 | Agent | `tools` | `disallowedTools` | `permissionMode` | `maxTurns` | Bash |
 |---|---|---|---|---|---|
 | `researcher` | Read, Grep, Glob, Bash, WebSearch, WebFetch, AskUserQuestion | Write, Edit, NotebookEdit, Skill | default | default | read-only by rule |
-| `planner` | Read, Grep, Glob, Bash | Write, Edit, NotebookEdit, Agent, Skill, WebSearch, WebFetch | `plan` | 40 | read-only by rule |
-| `implementer` | Read, Grep, Glob, Bash, Edit, Write | Agent, Skill, NotebookEdit, WebSearch, WebFetch | `acceptEdits` | 150 | package checks; forbidden list |
+| `planner` | Read, Grep, Glob, Bash (+ Skill) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch | `plan` | 60 | read-only by rule |
+| `implementer` | Read, Grep, Glob, Bash, Edit, Write (+ Skill) | Agent, NotebookEdit, WebSearch, WebFetch | `acceptEdits` | 150 | package checks via `verify-all.sh`; forbidden list |
 | `test-writer` | Read, Grep, Glob, Bash, Edit, Write | Agent, Skill, NotebookEdit, WebSearch, WebFetch | `acceptEdits` | 100 | tests/checks; forbidden list |
-| `plan-verifier` | Read, Grep, Glob, Bash | Write, Edit, NotebookEdit, Agent, Skill, WebSearch, WebFetch | default | 80 | read + plan's verification commands |
-| `architecture-reviewer` | Read, Grep, Glob, Bash | Write, Edit, NotebookEdit, Agent, Skill, WebSearch, WebFetch | default | 50 | read + `lint:arch`, `typecheck`, `sync-shared.sh --check` |
+| `plan-verifier` | Read, Grep, Glob, Bash | Write, Edit, NotebookEdit, Agent, Skill, WebSearch, WebFetch | default | 80 | read + `verify-all.sh --status` + plan's verification commands when stale |
+| `architecture-reviewer` | Read, Grep, Glob, Bash | Write, Edit, NotebookEdit, Agent, Skill, WebSearch, WebFetch | default | 50 | read + `verify-all.sh --status`, `lint:arch`, `typecheck`, `sync-shared.sh --check` |
 | `doc-writer` | Read, Grep, Glob, Bash, Edit, Write | Agent, Skill, NotebookEdit, WebSearch, WebFetch | `acceptEdits` | 60 | read-only by rule |
 
 Write scopes (tests only, docs only) and Bash limits are enforced by the prompt,
@@ -73,24 +73,52 @@ technical guard if one is ever needed.
 
 ## Preloaded skills
 
-Skills are injected via the `skills:` frontmatter; no agent has the `Skill` tool.
+Skills are injected via the `skills:` frontmatter (✓) and are re-read on every
+turn, so only skills used on almost every turn are preloaded. `planner` and
+`implementer` load the rest on demand with the `Skill` tool (◐) when a plan step
+names them; the other agents have no `Skill` tool.
 
 | Skill | planner | implementer | test-writer | arch-reviewer | doc-writer |
 |---|:-:|:-:|:-:|:-:|:-:|
 | onion-architecture | ✓ | ✓ | ✓ | ✓ | ✓ |
 | frontend-ui-architecture | ✓ | ✓ | | ✓ | ✓ |
-| fastify-best-practices, drizzle-orm-patterns, zod | ✓ | ✓ | ✓ | | |
-| postgresql-table-design | ✓ | ✓ | | | |
-| next-best-practices | ✓ | ✓ | | ✓ | |
-| react-best-practices | ✓ | ✓ | | | |
-| react-testing-library | ✓ | | ✓ | | |
-| typescript-expert | ✓ | ✓ | ✓ | ✓ | |
-| security | ✓ (design constraints) | | | | |
-| mermaid-diagram | ✓ | | | | ✓ |
+| fastify-best-practices, drizzle-orm-patterns | ◐ | ◐ | ✓ | | |
+| zod | ◐ | ✓ | ✓ | | |
+| postgresql-table-design | ◐ | ◐ | | | |
+| next-best-practices | ◐ | ◐ | | ✓ | |
+| react-best-practices | ◐ | ◐ | | | |
+| react-testing-library | ◐ | | ✓ | | |
+| typescript-expert | ◐ | ✓ | ✓ | ✓ | |
+| security | ◐ (design constraints) | | | | |
+| mermaid-diagram | ◐ | | | | ✓ |
 
 `researcher` and `plan-verifier` preload none (plan-verifier checks against the
 rules the planner already copied into the plan). `pr-self-review` and
 `engineering-insights` go to no agent. Skill catalog: [../skills/README.md](../skills/README.md).
+
+## Token budget and handoffs
+
+Measured on M3 (intent layer): ~608k subagent tokens, half of it planning, and
+the same checks ran 4 times. The rules below cut repetition without dropping a
+check:
+
+- **Compact plan with a Code map.** The planner's plan is the only context the
+  later agents get: terse steps, decisions once, and `path:LINE` ranges so the
+  implementer and reviewers read ranges instead of re-searching.
+- **Checks run once.** The implementer ends with `./scripts/verify-all.sh`, which
+  writes `.devdigest/checks/latest.json` bound to the working-tree hash
+  (tracked + untracked files). Reviewers run `./scripts/verify-all.sh --status`:
+  `fresh` → the recorded results are the evidence; `stale`/`missing` → they
+  re-run the commands. Any edit makes the file stale, so evidence is never old.
+- **No full diff.** Reviewers start from `git diff --stat` and read per-file
+  diffs only for the files their checks cover.
+- **Models by role.** Judgment (planner, architecture-reviewer) → opus;
+  execution and mechanical tracing (implementer, test-writer, plan-verifier,
+  researcher, doc-writer) → sonnet.
+- **Researcher only for external questions** when a planner explores the repo
+  in parallel; reports ≤ 700 words.
+- **Caller summaries.** The orchestrating session shows the user verdicts and
+  non-PASS items with evidence, and links full reports instead of retyping them.
 
 ## Inputs and outputs
 
