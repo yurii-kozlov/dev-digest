@@ -43,8 +43,23 @@ export function PrDetailHeader({
         ? "var(--stale)"
         : "var(--warn)";
 
+  // Publish this sticky header's height so content below can stick right under it
+  // (Files changed group headers use `top: var(--pr-header-h)`).
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty("--pr-header-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--pr-header-h");
+    };
+  }, []);
+
   return (
-    <div style={s.root}>
+    <div ref={rootRef} style={s.root}>
       <div style={s.titleRow}>
         <div style={s.titleCol}>
           <h1 style={s.h1}>

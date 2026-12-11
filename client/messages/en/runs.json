@@ -48,6 +48,7 @@
       "skillsTokens": "+{count} tokens",
       "skillDetail": "{name} · v{version} · {tokens} tok",
       "memory": "Memory (dynamic)",
+      "intent": "Stated intent — derived (dynamic)",
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
       "specs": "Project context (dynamic)",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",

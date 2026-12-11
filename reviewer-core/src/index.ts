@@ -16,6 +16,8 @@ export {
   assemblePrompt,
   wrapUntrusted,
   renderSkillBlock,
+  renderIntentBlock,
+  type IntentContext,
   type SkillBlock,
   type PromptParts,
   type AssembledPrompt,
@@ -47,6 +49,16 @@ export {
   type ReviewStrategy,
   type ReviewMode,
 } from './review/run.js';
+
+// Scope filter (M3): drops/collapses out-of-scope findings after grounding.
+export {
+  applyScopeFilter,
+  scopeModeFor,
+  isSerious,
+  type ScopeMode,
+  type ScopeResult,
+  type ScopeSuppressed,
+} from './review/scope-filter.js';
 
 // Output: grounded Review → GitHubReviewPayload (body + inline comments + event).
 export {

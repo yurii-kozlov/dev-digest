@@ -10,6 +10,8 @@ import repoIntel from './repo-intel/routes.js';
 import skills from './skills/routes.js';
 import agentStats from './agent-stats/routes.js';
 import conventions from './conventions/routes.js';
+import intent from './intent/http/routes.js';
+import smartDiff from './smart-diff/http/routes.js';
 
 /**
  * Module registry. Each feature module is a Fastify plugin in
@@ -36,4 +38,6 @@ export const modules: Record<string, FastifyPluginAsync> = {
   skills,
   agentStats,
   conventions,
+  intent,
+  smartDiff,
 };

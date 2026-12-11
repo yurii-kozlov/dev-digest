@@ -29,6 +29,8 @@ import { PullRepository } from '../modules/pulls/repository.js';
 import { SkillRepository } from '../modules/skills/repository.js';
 import { AgentStatsRepository } from '../modules/agent-stats/repository.js';
 import { ConventionsRepository } from '../modules/conventions/repository.js';
+import { IntentRepository } from '../modules/intent/infrastructure/intent.repository.js';
+import { SmartDiffRepository } from '../modules/smart-diff/infrastructure/smart-diff.repository.js';
 import { FflateArchiveReader } from '../adapters/archive/index.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
@@ -81,6 +83,8 @@ export class Container {
   private _skillsRepo?: SkillRepository;
   private _agentStatsRepo?: AgentStatsRepository;
   private _conventionsRepo?: ConventionsRepository;
+  private _intentRepo?: IntentRepository;
+  private _smartDiffRepo?: SmartDiffRepository;
   private _archiveReader?: FflateArchiveReader;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
@@ -126,6 +130,14 @@ export class Container {
 
   get conventionsRepo(): ConventionsRepository {
     return (this._conventionsRepo ??= new ConventionsRepository(this.db));
+  }
+
+  get intentRepo(): IntentRepository {
+    return (this._intentRepo ??= new IntentRepository(this.db));
+  }
+
+  get smartDiffRepo(): SmartDiffRepository {
+    return (this._smartDiffRepo ??= new SmartDiffRepository(this.db));
   }
 
   /** In-memory zip reader for skill import (markdown only; never writes or executes). */

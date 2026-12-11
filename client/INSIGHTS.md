@@ -9,6 +9,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 
 ## What Doesn't Work
 <!-- Dead ends and antipatterns. Always state the alternative. The most valuable section. -->
+- 2026-12-09 · Smart Diff Core-group square rendered grey in the browser · `var(--info)` is grey (#6b7280) and `--sugg` equals `--accent` — use `--accent` for a blue marker and `--accent-text` for a second blue; check styles.css values, names mislead · `client/src/vendor/ui/styles.css`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
@@ -17,6 +18,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 <!-- Quirks of our pinned dependencies, CLIs, and setup. -->
 - 2026-11-21 · RunHistory cost-line test failed on "9 119 tok" · RTL getByText normalizer collapses the thin-space ( ) thousands separator from formatTokenCount to a plain space — assert "9 119 tok", not the raw char · `client/src/lib/format-cost.ts formatTokenCount`
 - 2026-12-04 · `Type "Pencil" is not assignable to IconName` · icons.tsx imports more lucide icons than the `Icon` registry exposes; only registry keys are valid IconName — use `Edit` for a pencil, or add the key to the registry · `client/src/vendor/ui/icons.tsx Icon`
+- 2026-12-09 · component tests needed click/typing · `@testing-library/user-event` is not installed in client — use `fireEvent` (as FindingCard/SeverityFilter tests do); adding the dep needs approval · `client/package.json`
 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->
@@ -32,6 +34,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-11-24 · M1 severity counters + filter (specs/M1-severity-filter.md): SeverityFilter pills in FindingsPanel, counts = run totals, AND with hide-low · done; 71/71 tests, typecheck green, checked in browser (dark + light, PR #482) · demo video + PR by user
 - 2026-12-02 · M2 Skills UI (specs/M2-skills.md): /skills master–detail (Config/Preview/Versions), Import drawer, agent Skills tab (DnD + ↑/↓), trace skill tokens · 102/102 tests, build green · not yet clicked through in a browser (dev server needed restart)
 - 2026-12-04 · M2 Conventions page (specs/M2-conventions.md): /repos/[repoId]/conventions, cards + Create-skill modal, BodyEditor moved to components/skill-body-editor · 132/132 tests, clicked through in a browser with a real extraction · e2e flow 09 not run locally (agent-browser not installed)
+- 2026-12-09 · Smart Diff on Files changed (role groups, Smart/Original toggle, finding dots + inline FindingCard via DiffFindingApi slot) · 172 client tests green, checked in a browser on PR #319 · open: latest-review-only semantics (server Open Questions)
 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->

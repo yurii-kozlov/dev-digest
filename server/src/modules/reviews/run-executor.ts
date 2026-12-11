@@ -1,7 +1,14 @@
 import type { Container } from '../../platform/container.js';
-import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import type { PrIntent, Provider, PromptAssembly, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import {
+  reviewPullRequest,
+  countBlockers,
+  scopeModeFor,
+  type IntentContext,
+} from '@devdigest/reviewer-core';
+import { randomUUID } from 'node:crypto';
 import { RunLogger } from '../../platform/run-logger.js';
+import { buildPromptLogEvent, type PromptSectionSource } from '../../platform/prompt-log.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
@@ -9,6 +16,7 @@ import { REVIEW_STRATEGY } from './constants.js';
 import { skillTokenStats, taskLine } from './helpers.js';
 import { loadAgentSkillBlocks } from '../skills/index.js';
 import { loadDiff } from './diff-loader.js';
+import { createIntentService, toIntentContext } from '../intent/index.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -109,16 +117,46 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // One correlation ID for this review request: the intent classifier call and
+    // every agent's review call log it, so `grep <id>` shows the whole chain.
+    const correlationId = randomUUID();
+    runLog.info(`Correlation ID: ${correlationId}`);
+
+    // M3 — PR intent. Reuse the stored one (even when stale: never silently
+    // overwritten), else derive it now. Best-effort: a failure never fails the
+    // review, it just runs without intent. Shared pre-work → fanned out to all runs.
+    const intentService = createIntentService(this.container);
+    const intentModel = await intentService.describeModel(workspaceId).catch(() => 'unknown model');
+    const ensured = await runLog.step(
+      `Deriving PR intent (${intentModel})`,
+      () => intentService.ensureForReview(workspaceId, pull.id, logger, correlationId),
+      { kind: 'tool' },
+    );
+    const intent = ensured.intent ? toIntentContext(ensured.intent) : undefined;
+    runLog.info(describeIntent(ensured.intent, ensured.derived));
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
-        { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
+        { correlationId, runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(
+          workspaceId,
+          pull,
+          repo,
+          diff,
+          agent,
+          runId,
+          runLog,
+          intent,
+          logger,
+          correlationId,
+        );
         logger?.info(
           {
+            correlationId,
             runId,
             agent: agent.name,
             findings: outcome.findings.length,
@@ -135,7 +173,7 @@ export class ReviewRunExecutor {
         // trace) and completed the bus; here we only log at the run level.
         const cancelled = err instanceof RunCancelledError;
         logger?.[cancelled ? 'info' : 'error'](
-          { runId, agent: agent.name, err: (err as Error).message, durationMs: Date.now() - agentStart },
+          { correlationId, runId, agent: agent.name, err: (err as Error).message, durationMs: Date.now() - agentStart },
           `review: agent "${agent.name}" ${cancelled ? 'cancelled' : 'failed'}`,
         );
       }
@@ -151,6 +189,9 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intent?: IntentContext,
+    logger?: Logger,
+    correlationId: string = randomUUID(),
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -220,6 +261,9 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // M3 — derived PR intent: injected into the prompt and used by the scope
+        // filter after grounding. Omitted when none could be derived.
+        ...(intent ? { intent } : {}),
         ...(skillBlocks.length > 0
           ? {
               skills: skillBlocks.map(({ name, description, body }) => ({ name, description, body })),
@@ -233,6 +277,30 @@ export class ReviewRunExecutor {
         },
       });
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
+
+      // Structure-only log of what the prompt was made of: section names, sources
+      // and sizes. Never the diff, PR text, specs or memory (platform/prompt-log.ts).
+      logger?.info(
+        {
+          ...buildPromptLogEvent({
+            correlationId,
+            call: 'review',
+            provider: agent.provider,
+            model: agent.model,
+            mode: this.container.config.promptLog.mode,
+            sections: promptSections(outcome.assembly),
+            countTokens: (text) => this.container.tokenizer.count(text),
+          }),
+          runId,
+          prId: pull.id,
+          scope: {
+            mode: outcome.scope.mode,
+            suppressed: outcome.scope.suppressed.length,
+            collapsed: outcome.scope.collapsed,
+          },
+        },
+        'prompt: assembled',
+      );
 
       const keptFindings = outcome.review.findings;
 
@@ -467,4 +535,37 @@ export class ReviewRunExecutor {
       log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
     };
   }
+}
+
+/** One run-log line summarising where the intent came from and how it will be used. */
+function describeIntent(intent: PrIntent | null, derived: boolean): string {
+  if (!intent) return 'intent: none · scope mode=off';
+  const state = derived ? 'derived' : intent.stale ? 'stale' : 'reused';
+  const count = (status: string) => intent.sources.filter((s) => s.status === status).length;
+  const mode = scopeModeFor(toIntentContext(intent));
+  return (
+    `intent: ${state} · confidence=${intent.confidence} · ` +
+    `sources=${count('fetched')}/${count('unreachable')}/${count('unsupported')} (fetched/unreachable/unsupported) · scope mode=${mode}`
+  );
+}
+
+/**
+ * The review prompt's parts with where each came from. The text is handed to
+ * buildPromptLogEvent for sizing/fingerprints only and never logged.
+ */
+function promptSections(a: PromptAssembly): { name: string; source: PromptSectionSource; text: string }[] {
+  const named: [string, PromptSectionSource, string | null | undefined][] = [
+    ['system', 'agent_config', a.system],
+    ['pr_description', 'pr_author', a.pr_description],
+    ['intent', 'derived', a.intent],
+    ['skills', 'agent_config', a.skills],
+    ['memory', 'memory', a.memory],
+    ['repo_map', 'repo_index', a.repo_map],
+    ['specs', 'spec', a.specs],
+    ['callers', 'repo_index', a.callers],
+    ['user', 'diff', a.user],
+  ];
+  return named
+    .filter((n): n is [string, PromptSectionSource, string] => typeof n[2] === 'string' && n[2].length > 0)
+    .map(([name, source, text]) => ({ name, source, text }));
 }

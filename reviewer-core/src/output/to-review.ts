@@ -1,5 +1,6 @@
 import type { CiFailOn, Finding, GitHubReviewPayload, Review, UnifiedDiff } from '@devdigest/shared';
 import { buildLineIndex } from '../grounding.js';
+import { SEV_RANK } from '../severity.js';
 
 /**
  * Turn a grounded Review into a GitHubReviewPayload (markdown body + optional
@@ -19,8 +20,8 @@ const SEV_EMOJI: Record<string, string> = {
   SUGGESTION: '🔵',
 };
 
-/** Severity rank (higher = worse) for gate comparisons. */
-export const SEV_RANK: Record<string, number> = { SUGGESTION: 1, WARNING: 2, CRITICAL: 3 };
+// Re-exported for existing importers; the ranking lives in ../severity.ts.
+export { SEV_RANK };
 
 /** Minimum severity rank that trips the gate, per policy. `never` → unreachable. */
 export const FAIL_ON_MIN_RANK: Record<CiFailOn, number> = {

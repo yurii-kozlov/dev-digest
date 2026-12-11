@@ -51,10 +51,10 @@ export const FEATURE_MODELS: FeatureModelDef[] = [
   },
   {
     id: 'review_intent',
-    label: 'PR Review · Intent',
-    description: 'Derives a PR’s intent and scope before review.',
-    defaultProvider: 'openai',
-    defaultModel: 'gpt-4.1',
+    label: 'PR Intent classifier',
+    description: 'Cheap model that classifies the PR’s intent and scope before review.',
+    defaultProvider: 'openrouter',
+    defaultModel: 'google/gemini-3.1-flash-lite',
   },
   {
     id: 'risk_brief',

@@ -20,6 +20,7 @@ export const FindingKind = z.enum([
   'lethal_trifecta',
   'phantom',
   'hook',
+  'out_of_scope',
 ]);
 export type FindingKind = z.infer<typeof FindingKind>;
 
@@ -56,6 +57,13 @@ export const Finding = z.object({
   suggestion: z.string().nullish(), // markdown
   confidence: z.number().min(0).max(1),
   kind: FindingKind.nullish(),
+  /** Scope tag against the PR's derived intent; absent when no intent was given. */
+  scope: z
+    .enum(['in_scope', 'out_of_scope'])
+    .nullish()
+    .describe(
+      'Only when a "Stated intent" section is present: in_scope if the issue is within the PR’s purpose, out_of_scope if it is unrelated to it.',
+    ),
   // Lethal-trifecta variant fields (present only when kind === 'lethal_trifecta')
   trifecta_components: z.array(TrifectaComponent).nullish(),
   evidence: z.array(TrifectaEvidence).nullish(),

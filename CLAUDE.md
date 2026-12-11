@@ -11,7 +11,7 @@ review. Milestones M1–M8 add features back (roadmap in README.md).
 | `reviewer-core/` | Pure review engine: diff → prompt → LLM → grounded findings | npm |
 | `e2e/` | Deterministic browser flows (agent-browser) | npm |
 | `docs/` | Cross-package docs (agent prompts) | — |
-| `scripts/` | `dev.sh` (full stack), `e2e.sh` (hermetic e2e) | — |
+| `scripts/` | `dev.sh` (full stack), `e2e.sh` (hermetic e2e), `verify-all.sh` (all checks) | — |
 
 Each package has its own CLAUDE.md with its stack, commands and conventions.
 
@@ -19,6 +19,8 @@ Each package has its own CLAUDE.md with its stack, commands and conventions.
 - Full stack from zero: `./scripts/dev.sh` (`--no-seed` · `--no-client` · `--db-only`)
 - Postgres only: `docker compose up -d`
 - Package commands: see that package's CLAUDE.md
+- All checks for changed packages, once: `./scripts/verify-all.sh` (`--it` · `--status` = are
+  the recorded results in `.devdigest/checks/latest.json` still valid for the current tree)
 - Before opening a PR: `/pr-self-review`. A hook refuses `gh pr create|ready|merge` and
   `git push` until the current diff has a PASS verdict (`.claude/skills/pr-self-review/`).
 

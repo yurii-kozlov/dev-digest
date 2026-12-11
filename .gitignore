@@ -24,3 +24,6 @@ test-results/
 # emdash worktree config (local)
 .emdash.json
 .devdigest/self-review/
+
+# verify-all.sh results (tied to the working-tree hash)
+.devdigest/checks/

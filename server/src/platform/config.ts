@@ -39,6 +39,13 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
+  // Prompt-assembly logging. `verbose` adds content fingerprints and previews of
+  // our own templates; it is honoured ONLY for a local dev API (NODE_ENV not
+  // production, API bound to loopback). Anything else → standard (sizes only).
+  DEVDIGEST_PROMPT_LOG: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['standard', 'verbose']).optional(),
+  ),
   LOG_LEVEL: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
@@ -75,7 +82,29 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /**
+   * Prompt-assembly log detail. `verbose` only when requested via
+   * DEVDIGEST_PROMPT_LOG=verbose AND running locally; `verboseRefused` says why
+   * a verbose request was downgraded (logged once at startup).
+   */
+  promptLog: { mode: 'standard' | 'verbose'; verboseRefused?: string };
 };
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
+/** Verbose prompt logs are a local debugging aid: never in production or on a network-exposed API. */
+export function resolvePromptLog(
+  requested: 'standard' | 'verbose' | undefined,
+  nodeEnv: AppConfig['nodeEnv'],
+  apiHost: string,
+): AppConfig['promptLog'] {
+  if (requested !== 'verbose') return { mode: 'standard' };
+  if (nodeEnv === 'production') return { mode: 'standard', verboseRefused: 'NODE_ENV=production' };
+  if (!LOOPBACK_HOSTS.has(apiHost.toLowerCase())) {
+    return { mode: 'standard', verboseRefused: `API_HOST=${apiHost} is not loopback` };
+  }
+  return { mode: 'verbose' };
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = EnvSchema.parse(env);
@@ -104,5 +133,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    promptLog: resolvePromptLog(parsed.DEVDIGEST_PROMPT_LOG, parsed.NODE_ENV, parsed.API_HOST),
   };
 }

@@ -44,6 +44,8 @@ delimiter-wrapped (`prompt.ts:126-142`):
 ```
 <task line, e.g. "Review PR #7 '…'">
 ## PR description        (untrusted, author-controlled, truncated to 4000 chars)
+## Stated intent (derived — verify against the diff)   (untrusted, M3; only when an intent exists)
+## Scope rules           (trusted, M3; only when an intent exists)
 ## Skills / rules        (enabled linked skills, one ### Skill: block each)
 ## Relevant memory       (curated memory items)
 ## Repo skeleton         (untrusted, repo-derived)
@@ -55,6 +57,16 @@ delimiter-wrapped (`prompt.ts:126-142`):
 Sections with no content are omitted. Everything repo- or author-derived is wrapped
 in `<untrusted source="…">…</untrusted>` so the model can tell instructions
 (system) from data (user).
+
+### Stated intent and scope (M3)
+
+When the PR has a derived intent, the prompt gains a `## Stated intent` block (summary, in/out of
+scope, risk areas, confidence; wrapped as untrusted) and a trusted `## Scope rules` paragraph that
+asks the model to tag each finding `scope: in_scope | out_of_scope`. After grounding, a deterministic
+filter (`reviewer-core/src/review/scope-filter.ts`) drops out-of-scope findings except serious ones
+(CRITICAL, or security >= WARNING), which collapse into ONE `out_of_scope` finding. Agent prompts
+need no changes; without an intent the prompt is unchanged. See
+[`reviewer-core/specs/M3-intent-scope.md`](../../reviewer-core/specs/M3-intent-scope.md).
 
 ### Skills section (M2)
 

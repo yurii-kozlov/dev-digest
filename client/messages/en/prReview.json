@@ -1,4 +1,5 @@
 {
+  "outOfScope": "Out of scope",
   "finding": {
     "accepted": "accepted",
     "dismissed": "dismissed",
@@ -64,14 +65,29 @@
     "blockers": " · {count} blockers"
   },
   "smartDiff": {
-    "coreLabel": "Core",
+    "coreLabel": "Core logic",
+    "testsLabel": "Tests",
     "wiringLabel": "Wiring",
+    "docsLabel": "Docs",
     "boilerplateLabel": "Boilerplate",
     "largeTitle": "This PR is large ({lines} changed lines)",
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
     "filesCount": "{count} files",
     "findingLines": "{count} finding-lines",
-    "groupedByRole": "Smart Diff · grouped by role"
+    "groupedByRole": "Smart Diff · grouped by role",
+    "coreDesc": "The substance of the change — review closely",
+    "testsDesc": "Verifies the change — check coverage",
+    "wiringDesc": "Hooks the core into the app",
+    "docsDesc": "Documentation — read for accuracy",
+    "boilerplateDesc": "Generated / mechanical — skim",
+    "sectionTitle": "Reviewer-ordered diff",
+    "summary": "{files} files · <add>+{additions}</add> <del>−{deletions}</del>",
+    "smartOrder": "Smart order",
+    "originalOrder": "Original order",
+    "filesWithFindings": "{count} files with findings",
+    "showComments": "Show comments ({count})",
+    "hideComments": "Hide comments ({count})",
+    "noReviewYet": "No review yet — run a review to see findings next to the code."
   },
   "list": {
     "breadcrumb": "Pull Requests",
