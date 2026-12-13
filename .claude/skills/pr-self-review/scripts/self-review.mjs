@@ -23,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SEVERITIES = ["critical", "major", "minor"];
-const PACKAGES = ["server", "client", "reviewer-core", "e2e"];
+const PACKAGES = ["server", "client", "reviewer-core", "mcp", "e2e"];
 const CODE_GLOB = "**/*.{ts,tsx,js,jsx,mjs,cjs}";
 // A gated command must start a shell command (line start, after ; && || | ( $( ), optionally after
 // env assignments. Mentions inside strings or arguments ("echo 'git push'") are not gated.
@@ -279,6 +279,7 @@ const TOOLCHAIN = {
   server: { pm: "pnpm", steps: [["typecheck", ["typecheck"]], ["lint:arch", ["lint:arch"]]], lint: ["exec", "eslint"], test: ["exec", "vitest", "run", "--exclude", "**/*.it.test.ts"] },
   client: { pm: "pnpm", steps: [["typecheck", ["typecheck"]]], lint: ["exec", "eslint"], test: ["exec", "vitest", "run"] },
   "reviewer-core": { pm: "npm", steps: [["typecheck", ["run", "typecheck"]]], lint: ["exec", "--", "eslint"], test: ["test"] },
+  mcp: { pm: "npm", steps: [["typecheck", ["run", "typecheck"]]], lint: ["exec", "--", "eslint"], test: ["test"] },
 };
 
 function runCmd(cmd, args, cwd) {

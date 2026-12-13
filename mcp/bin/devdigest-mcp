@@ -1,0 +1,8 @@
+#!/bin/sh
+# Launches the devdigest MCP server over stdio. Independent of the caller's cwd:
+# resolves its own package dir, so tsx finds mcp/tsconfig.json (path aliases for
+# @devdigest/shared and zod) wherever the MCP client starts it from.
+# stdout is reserved for JSON-RPC; keep this script silent.
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$DIR" || exit 1
+exec "$DIR/node_modules/.bin/tsx" --tsconfig "$DIR/tsconfig.json" "$DIR/src/index.ts"

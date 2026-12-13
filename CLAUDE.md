@@ -9,6 +9,7 @@ review. Milestones M1–M8 add features back (roadmap in README.md).
 | `server/` | Fastify API + Postgres; also hosts `repo-intel` and the shared Zod contracts | pnpm |
 | `client/` | Next.js studio (UI) | pnpm |
 | `reviewer-core/` | Pure review engine: diff → prompt → LLM → grounded findings | npm |
+| `mcp/` | Local stdio MCP server `devdigest` (thin adapter over the REST API) | npm |
 | `e2e/` | Deterministic browser flows (agent-browser) | npm |
 | `docs/` | Cross-package docs (agent prompts) | — |
 | `scripts/` | `dev.sh` (full stack), `e2e.sh` (hermetic e2e), `verify-all.sh` (all checks) | — |
@@ -44,6 +45,7 @@ Each package has its own CLAUDE.md with its stack, commands and conventions.
 |---|---|
 | You need the big picture / review flow | `README.md` |
 | Writing or running tests, touching CI | `TESTING.md` |
+| Using or changing the MCP tools (opt-in, `mcp/claude-mcp.json`) | `mcp/README.md` |
 | Editing an agent's system prompt | `docs/agent-prompts/README.md` |
 | Starting milestone work | `<package>/specs/` |
 | Before non-trivial changes in a package | `<package>/INSIGHTS.md` |

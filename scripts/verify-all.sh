@@ -6,7 +6,7 @@
 #   ./scripts/verify-all.sh --status           exit 0 = latest.json matches the current tree
 #                                              exit 1 = stale or missing (re-run the checks)
 #
-# pkg: server | client | reviewer-core | e2e. Default: packages changed vs
+# pkg: server | client | reviewer-core | mcp | e2e. Default: packages changed vs
 # origin/main (committed, staged, unstaged and untracked).
 # --it: also run server *.it.test.ts (needs Docker).
 #
@@ -46,7 +46,7 @@ PKGS=()
 for a in "$@"; do
   case "$a" in
     --it) RUN_IT=1 ;;
-    server|client|reviewer-core|e2e) PKGS+=("$a") ;;
+    server|client|reviewer-core|mcp|e2e) PKGS+=("$a") ;;
     *) echo "unknown argument: $a" >&2; exit 2 ;;
   esac
 done
@@ -54,7 +54,7 @@ done
 if [ ${#PKGS[@]} -eq 0 ]; then
   base="$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)"
   changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | cut -d/ -f1 | sort -u)"
-  for p in server client reviewer-core e2e; do
+  for p in server client reviewer-core mcp e2e; do
     grep -qx "$p" <<<"$changed" && PKGS+=("$p")
   done
 fi
@@ -103,6 +103,11 @@ for p in "${PKGS[@]}"; do
       run reviewer-core reviewer-core "npm run typecheck"
       run reviewer-core reviewer-core "npm run lint"
       run reviewer-core reviewer-core "npm test"
+      ;;
+    mcp)
+      run mcp mcp "npm run typecheck"
+      run mcp mcp "npm run lint"
+      run mcp mcp "npm test"
       ;;
     e2e)
       run e2e e2e "npm run typecheck"

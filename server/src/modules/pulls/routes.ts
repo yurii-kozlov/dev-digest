@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { PrMeta, PrDetail, GitHubClient, PrReviewComment } from '@devdigest/shared';
 import { PrCommentInput } from '@devdigest/shared';
@@ -16,6 +17,8 @@ import { findingRowToDto } from '../reviews/helpers.js';
  *   GET /repos/:id/pulls → list PRs for a repo (open + recently merged/closed,
  *                          synced from GitHub, persisted). `status` is GitHub's
  *                          merge state (open/merged/closed).
+ *   GET /repos/:id/pulls/:number → one persisted PR (PrMeta) by GitHub number;
+ *                          DB-only, no GitHub sync
  *   GET /pulls/:id       → full PR detail (diff/files, commits, body, linked issue)
  *
  * Import is idempotent (unique repo_id+number). Review trigger is MANUAL
@@ -122,6 +125,15 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       };
     });
   });
+
+  app.get(
+    '/repos/:id/pulls/:number',
+    { schema: { params: IdParams.extend({ number: z.coerce.number().int().positive() }) } },
+    async (req): Promise<PrMeta> => {
+      const { workspaceId } = await getContext(container, req);
+      return pullSync.getByNumber(workspaceId, req.params.id, req.params.number);
+    },
+  );
 
   app.get('/pulls/:id', { schema: { params: IdParams } }, async (req): Promise<PrDetail> => {
     const { workspaceId } = await getContext(container, req);

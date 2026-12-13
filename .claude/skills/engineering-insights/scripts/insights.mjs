@@ -71,7 +71,7 @@ function lintEntry(e, file) {
 }
 
 const MODULES = { root: "INSIGHTS.md", server: "server/INSIGHTS.md", client: "client/INSIGHTS.md",
-  "reviewer-core": "reviewer-core/INSIGHTS.md", e2e: "e2e/INSIGHTS.md" };
+  "reviewer-core": "reviewer-core/INSIGHTS.md", e2e: "e2e/INSIGHTS.md", mcp: "mcp/INSIGHTS.md" };
 const TEMPLATE = join(dirname(new URL(import.meta.url).pathname), "..", "assets", "INSIGHTS.template.md");
 const fail = (msg) => { console.error(`REFUSED: ${msg}`); process.exit(1); };
 const norm = (s) => s.replace(/^- (\[SUPERSEDED\] )?\d{4}-\d{2}-\d{2} · /, "").replace(/\s+/g, " ").trim().toLowerCase();

@@ -102,6 +102,42 @@ d('PullRepository (Testcontainers pg)', () => {
     expect(await repo.listMissingDiffStats(repoId, 1)).toHaveLength(1);
   });
 
+  it('findByNumber maps a stored PR to PrMeta without score/cost/findings', async () => {
+    await repo.upsertFromGitHub(workspaceId, repoId, [pr(20, { title: 'Mapped', status: 'open' })]);
+    const [row] = (await rowsFor()).filter((r) => r.number === 20);
+    await repo.updateDiffStats(row!.id, { additions: 11, deletions: 4, filesCount: 3 });
+
+    const found = await repo.findByNumber(workspaceId, repoId, 20);
+    expect(found).toMatchObject({
+      id: row!.id,
+      number: 20,
+      title: 'Mapped',
+      author: 'dev',
+      branch: 'feat-20',
+      base: 'main',
+      head_sha: 'sha-20',
+      additions: 11,
+      deletions: 4,
+      files_count: 3,
+      status: 'needs_review',
+      opened_at: '2026-11-01T10:00:00.000Z',
+      updated_at: '2026-11-02T10:00:00.000Z',
+    });
+    expect(found).not.toHaveProperty('score');
+    expect(found).not.toHaveProperty('cost_usd');
+    expect(found).not.toHaveProperty('findings');
+  });
+
+  it('findByNumber reflects GitHub merged state', async () => {
+    await repo.upsertFromGitHub(workspaceId, repoId, [pr(21, { status: 'merged' })]);
+    expect((await repo.findByNumber(workspaceId, repoId, 21))?.status).toBe('merged');
+  });
+
+  it('findByNumber returns undefined for another workspace and for an unknown number', async () => {
+    expect(await repo.findByNumber('00000000-0000-0000-0000-000000000000', repoId, 20)).toBeUndefined();
+    expect(await repo.findByNumber(workspaceId, repoId, 9999)).toBeUndefined();
+  });
+
   it('markPolled stamps last_polled_at', async () => {
     const at = new Date('2026-12-01T12:00:00.000Z');
     await repo.markPolled(repoId, at);
