@@ -16,6 +16,10 @@ vi.mock("@/lib/hooks/repo-intel", () => ({
   useResyncRepoIntel: () => ({ mutate: resyncMutate, ...resyncState }),
 }));
 
+vi.mock("@/lib/hooks/pr-history", () => ({
+  usePrHistory: () => ({ data: { history: [], github_connected: true }, isLoading: false, isError: false, refetch: vi.fn() }),
+}));
+
 import { BlastRadius } from "./BlastRadius";
 
 const DATA: BlastRadiusResponse = {

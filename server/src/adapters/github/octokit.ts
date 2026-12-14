@@ -11,6 +11,7 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  CommitPull,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
@@ -382,6 +383,40 @@ export class OctokitGitHubClient implements GitHubClient {
       throw new Error(`${path} has no inline content`);
     }
     return Buffer.from(data.content, 'base64').toString('utf8');
+  }
+
+  async listCommitShasForPath(repo: RepoRef, path: string, limit: number): Promise<string[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.repos.listCommits({ owner: repo.owner, repo: repo.name, path, per_page: limit }),
+        TIMEOUT,
+      ),
+    );
+    return res.data.map((c) => c.sha);
+  }
+
+  async listPullsForCommit(repo: RepoRef, sha: string): Promise<CommitPull[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+          owner: repo.owner,
+          repo: repo.name,
+          commit_sha: sha,
+        }),
+        TIMEOUT,
+      ),
+    );
+    // For a fork, GitHub also returns the parent repo's PRs for shared commits;
+    // their numbers mean nothing in this repo, so keep only PRs based on it.
+    const fullName = `${repo.owner}/${repo.name}`.toLowerCase();
+    return res.data
+      .filter((pr) => pr.base.repo.full_name.toLowerCase() === fullName)
+      .map((pr) => ({
+        number: pr.number,
+        title: pr.title,
+        author: pr.user?.login ?? 'unknown',
+        merged_at: pr.merged_at ?? null,
+      }));
   }
 
   async currentLogin(): Promise<string> {

@@ -61,3 +61,14 @@ Before, the persistent path sliced the whole PR's caller list to 20, so one busy
 other symbol's callers (PR #275: 20 → 31 callers, 2 → 23 endpoints). This is a deliberate,
 user-approved exception to "don't touch repo-intel internals"; covered by
 `server/test/repo-intel-caller-cap.test.ts`.
+
+## Prior PRs touching these files (`GET /pulls/:id/history`)
+Module `server/src/modules/pr-history/`, response `PrHistoryResponse = PrHistory + github_connected`.
+1. Pick the PR's changed files with the most churn (max 10).
+2. GitHub: latest commits on the default branch per file (`listCommitShasForPath`, 10 per file).
+3. Unique commits taken round-robin across files (max 25) → `listPullsForCommit`.
+   For a fork, PRs of the parent repo are dropped (their numbers are meaningless here).
+4. Keep merged PRs other than the current one; `files_overlap` = changed files they touched;
+   rank by overlap, then most recent; max 10. `notes` = "touched N of the M changed files".
+No GitHub token → `{ history: [], github_connected: false }` (not an error). GitHub failures →
+502 `external_service_error`. ≈35 GitHub calls per request; the client caches for 10 minutes.

@@ -49,5 +49,14 @@
       "cron": "{count, plural, one {# cron} other {# crons}}"
     }
   },
-  "withoutCallers": "{count, plural, one {# changed symbol} other {# changed symbols}} without callers"
+  "withoutCallers": "{count, plural, one {# changed symbol} other {# changed symbols}} without callers",
+  "prior": {
+    "title": "Prior PRs touching these files",
+    "loading": "Looking up prior PRs on GitHub…",
+    "error": "Could not load prior PRs from GitHub.",
+    "retry": "Retry",
+    "empty": "No merged PRs touched these files recently.",
+    "notConnected": "Add a GitHub token in Settings to see prior PRs.",
+    "meta": "{author} · merged {ago} ago · {count, plural, one {# file} other {# files}} in common"
+  }
 }

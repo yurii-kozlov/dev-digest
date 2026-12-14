@@ -98,6 +98,15 @@ export const PrHistory = z.object({
 });
 export type PrHistory = z.infer<typeof PrHistory>;
 
+/**
+ * `GET /pulls/:id/history`: merged PRs that touched the same files, from GitHub.
+ * `github_connected: false` means no GitHub token is configured (history is empty, not an error).
+ */
+export const PrHistoryResponse = PrHistory.extend({
+  github_connected: z.boolean(),
+});
+export type PrHistoryResponse = z.infer<typeof PrHistoryResponse>;
+
 // ---- Smart Diff ----
 export const SmartDiffRole = z.enum(['core', 'tests', 'wiring', 'docs', 'boilerplate']);
 export type SmartDiffRole = z.infer<typeof SmartDiffRole>;

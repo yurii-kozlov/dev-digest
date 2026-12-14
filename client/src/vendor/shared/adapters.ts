@@ -140,6 +140,15 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** A pull request a commit belongs to (GitHub "commits/{sha}/pulls"). */
+export interface CommitPull {
+  number: number;
+  title: string;
+  author: string;
+  /** ISO time; null when the PR was not merged. */
+  merged_at: string | null;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -164,6 +173,10 @@ export interface GitHubClient {
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
   /** UTF-8 text of one file at `ref` (branch, tag or SHA). Rejects directories and files over 200 KB. */
   getFileContent(repo: RepoRef, path: string, ref: string): Promise<string>;
+  /** SHAs of the latest commits on the default branch that touched `path` (newest first). */
+  listCommitShasForPath(repo: RepoRef, path: string, limit: number): Promise<string[]>;
+  /** Pull requests of this repo associated with a commit (merged or not; a fork's parent PRs excluded). */
+  listPullsForCommit(repo: RepoRef, sha: string): Promise<CommitPull[]>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

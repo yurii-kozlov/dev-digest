@@ -45,3 +45,10 @@ plus the existing `stat.*`, `view.*`, `callerCount`, `noDownstream`, `graph.*`.
 - AC10 Tree rows collapse/expand; the Graph view renders from the same data.
 - AC11 The block sits next to Intent on the Overview tab.
 - Component → hook → `api.ts`; no hardcoded text; paths and symbols rendered as text only.
+
+## Prior PRs touching these files
+`PriorPrs` (inside the Blast radius card, below the tree): collapsed row with a History icon, title and
+count badge; expanded, each merged PR shows `#N` (GitHub link), title, "author · merged Xd ago · N files
+in common" and the overlapping files. States: loading, error + Retry, "no merged PRs", and "add a GitHub
+token" when `github_connected` is false. Data: `usePrHistory` (`lib/hooks/pr-history.ts`, staleTime 10 min).
+Strings: `blast.prior.*`.

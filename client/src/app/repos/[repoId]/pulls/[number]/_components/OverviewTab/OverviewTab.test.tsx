@@ -22,6 +22,10 @@ vi.mock("@/lib/hooks/repo-intel", () => ({
   useResyncRepoIntel: () => ({ mutate: vi.fn(), isPending: false, isSuccess: false }),
 }));
 
+vi.mock("@/lib/hooks/pr-history", () => ({
+  usePrHistory: () => ({ data: { history: [], github_connected: true }, isLoading: false, isError: false, refetch: vi.fn() }),
+}));
+
 import { OverviewTab } from "./OverviewTab";
 
 afterEach(cleanup);

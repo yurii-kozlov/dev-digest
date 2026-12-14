@@ -17,6 +17,7 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  CommitPull,
   GitClient,
   CloneOptions,
   UnifiedDiff,
@@ -127,6 +128,10 @@ export interface MockGitHubOptions {
   comments?: PrReviewComment[];
   /** File contents by path returned by getFileContent; missing paths throw. */
   files?: Record<string, string>;
+  /** Commit SHAs per path returned by listCommitShasForPath (default: none). */
+  commitsByPath?: Record<string, string[]>;
+  /** Pull requests per commit SHA returned by listPullsForCommit (default: none). */
+  pullsByCommit?: Record<string, CommitPull[]>;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -240,6 +245,14 @@ export class MockGitHubClient implements GitHubClient {
     const content = this.opts.files?.[path];
     if (content === undefined) throw new Error(`mock: no file ${path}`);
     return content;
+  }
+
+  async listCommitShasForPath(_repo: RepoRef, path: string, limit: number): Promise<string[]> {
+    return (this.opts.commitsByPath?.[path] ?? []).slice(0, limit);
+  }
+
+  async listPullsForCommit(_repo: RepoRef, sha: string): Promise<CommitPull[]> {
+    return this.opts.pullsByCommit?.[sha] ?? [];
   }
 
   async currentLogin(): Promise<string> {

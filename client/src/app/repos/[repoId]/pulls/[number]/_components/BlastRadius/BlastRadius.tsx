@@ -13,6 +13,7 @@ import { blastStats, symbolsWithoutCallers } from "./helpers";
 import { BlastGraph } from "./_components/BlastGraph";
 import { BlastGraphModal } from "./_components/BlastGraphModal";
 import { BlastTree } from "./_components/BlastTree";
+import { PriorPrs } from "./_components/PriorPrs";
 import { s } from "./styles";
 
 interface BlastRadiusProps {
@@ -136,6 +137,7 @@ export function BlastRadius({ prId, repoId, repoFullName, headSha }: BlastRadius
         {t("title")}
       </SectionLabel>
       <div aria-live="polite">{body}</div>
+      <PriorPrs prId={prId} repoFullName={repoFullName} />
       {graphOpen && data && (
         <BlastGraphModal onClose={() => setGraphOpen(false)}>
           <BlastGraph
