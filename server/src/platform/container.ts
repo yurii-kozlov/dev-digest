@@ -30,6 +30,7 @@ import { SkillRepository } from '../modules/skills/repository.js';
 import { AgentStatsRepository } from '../modules/agent-stats/repository.js';
 import { ConventionsRepository } from '../modules/conventions/repository.js';
 import { IntentRepository } from '../modules/intent/infrastructure/intent.repository.js';
+import { BlastRepository } from '../modules/blast/infrastructure/blast.repository.js';
 import { SmartDiffRepository } from '../modules/smart-diff/infrastructure/smart-diff.repository.js';
 import { FflateArchiveReader } from '../adapters/archive/index.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
@@ -85,6 +86,7 @@ export class Container {
   private _conventionsRepo?: ConventionsRepository;
   private _intentRepo?: IntentRepository;
   private _smartDiffRepo?: SmartDiffRepository;
+  private _blastRepo?: BlastRepository;
   private _archiveReader?: FflateArchiveReader;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
@@ -138,6 +140,10 @@ export class Container {
 
   get smartDiffRepo(): SmartDiffRepository {
     return (this._smartDiffRepo ??= new SmartDiffRepository(this.db));
+  }
+
+  get blastRepo(): BlastRepository {
+    return (this._blastRepo ??= new BlastRepository(this.db));
   }
 
   /** In-memory zip reader for skill import (markdown only; never writes or executes). */

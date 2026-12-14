@@ -4,6 +4,7 @@ import {
   Finding,
   Intent,
   BlastRadius,
+  BlastRadiusResponse,
   Risks,
   PrHistory,
   SmartDiff,
@@ -63,6 +64,16 @@ describe('AI contracts parse fixtures', () => {
       evidence: [{ component: 'untrusted_input', file: 'src/api/public/webhooks.ts', line: 61 }],
     });
     expect(f.trifecta_components).toContain('exfil_path');
+  });
+
+  it('BlastRadiusResponse parses with and without `reason`, and rejects an unknown reason', () => {
+    const base = { changed_symbols: [], downstream: [], summary: 's', degraded: false };
+    expect(BlastRadiusResponse.parse(base).reason).toBeUndefined();
+    expect(BlastRadiusResponse.parse({ ...base, degraded: true, reason: 'index_partial' }).reason).toBe(
+      'index_partial',
+    );
+    expect(() => BlastRadiusResponse.parse({ ...base, degraded: true, reason: 'because' })).toThrow();
+    expect(() => BlastRadiusResponse.parse({ changed_symbols: [], downstream: [], summary: 's' })).toThrow();
   });
 
   it('Intent / BlastRadius / Risks / PrHistory', () => {

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   Agent,
   ApiErrorBody,
+  BlastRadiusResponse,
   ConventionCandidate,
   PrMeta,
   Repo,
@@ -32,6 +33,8 @@ export interface Api {
   listRuns(prId: string): Promise<RunSummary[]>;
   listReviews(prId: string): Promise<ReviewRecord[]>;
   listConventions(repoId: string): Promise<ConventionCandidate[]>;
+  /** Blast radius of a PR from the repo index; `degraded`/`reason` say when it is incomplete. */
+  getBlastRadius(prId: string): Promise<BlastRadiusResponse>;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -92,6 +95,7 @@ export function createApi(opts: ApiOptions): Api {
     listReviews: (prId) => request('GET', `/pulls/${encodeURIComponent(prId)}/reviews`, z.array(ReviewRecord)),
     listConventions: (repoId) =>
       request('GET', `/repos/${encodeURIComponent(repoId)}/conventions`, z.array(ConventionCandidate)),
+    getBlastRadius: (prId) => request('GET', `/pulls/${encodeURIComponent(prId)}/blast`, BlastRadiusResponse),
   };
 }
 

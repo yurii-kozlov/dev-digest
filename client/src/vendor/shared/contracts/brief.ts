@@ -25,6 +25,10 @@ export const BlastCaller = z.object({
   name: z.string(),
   file: z.string(),
   line: z.number().int(),
+  /** HTTP endpoints declared in this caller's file ("METHOD /path"); omitted when none. */
+  endpoints: z.array(z.string()).optional(),
+  /** Cron jobs declared in this caller's file; omitted when none. */
+  crons: z.array(z.string()).optional(),
 });
 export type BlastCaller = z.infer<typeof BlastCaller>;
 
@@ -42,6 +46,23 @@ export const BlastRadius = z.object({
   summary: z.string(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
+
+/** Why the blast radius is incomplete (mirrors repo-intel's degraded reasons). */
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
+/** `GET /pulls/:id/blast`: the blast radius plus whether the index behind it was complete. */
+export const BlastRadiusResponse = BlastRadius.extend({
+  degraded: z.boolean(),
+  reason: BlastDegradedReason.optional(),
+});
+export type BlastRadiusResponse = z.infer<typeof BlastRadiusResponse>;
 
 // ---- Risks ----
 export const RiskSeverity = z.enum(['high', 'medium', 'low']);

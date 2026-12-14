@@ -36,7 +36,7 @@ so start `claude` from the repo root. The launcher itself resolves its own direc
 | `run_agent_on_pr` | Starts a **new** review run with one agent, waits for it, returns verdict + findings | no |
 | `get_findings` | Findings of an existing run (latest finished run when `run_id` is omitted) | yes |
 | `get_conventions` | Repo coding conventions (accepted only unless `include_unaccepted`) | yes |
-| `get_blast_radius` | Stub: always returns an error "not implemented yet" | yes |
+| `get_blast_radius` | PR impact map from the repo index: changed symbols, callers (file:line), affected endpoints and crons, degraded/reason | yes |
 
 `repo` is `"owner/name"` (case-insensitive, must already be imported in Studio),
 `pr` is the PR number. Findings are concise by default and capped by `limit`;

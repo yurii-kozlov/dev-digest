@@ -112,6 +112,14 @@ describe('routes (no DB)', () => {
     await app.close();
   });
 
+  it('GET /pulls/:id/blast with a non-uuid id → 422 validation error', async () => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/pulls/not-a-uuid/blast' });
+    // 422 (validation), not 404: proves the route is registered and validates its params.
+    expect(res.statusCode).toBe(422);
+    await app.close();
+  });
+
   it.each(['0', '-1', 'abc', '1.5'])('GET /repos/:id/pulls/%s → 4xx validation error', async (num) => {
     const app = await buildApp({ config });
     const res = await app.inject({

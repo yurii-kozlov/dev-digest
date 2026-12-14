@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Finding, Severity, Verdict } from '@devdigest/shared';
+import { BlastRadiusResponse, Finding, Severity, Verdict } from '@devdigest/shared';
 
 // ---- Shared input fields (flat primitives; `repo` format is checked in the handler) ----
 export const repo = z.string().min(3).describe('GitHub repository as "owner/name", e.g. "acme/api"');
@@ -74,4 +74,10 @@ export const ConventionsResult = z.object({
   total: z.number().int(),
   truncated: z.boolean(),
   hint: z.string().optional(),
+});
+
+// ---- Output: get_blast_radius (the REST payload plus the resolved repo and PR number) ----
+export const BlastRadiusResult = BlastRadiusResponse.extend({
+  repo: z.string(),
+  pr: z.number().int(),
 });

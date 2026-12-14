@@ -6,8 +6,8 @@ import type { Api } from '../src/api/client.js';
 import { ApiError } from '../src/api/errors.js';
 import { silentLogger } from '../src/log.js';
 import { createServer } from '../src/server.js';
-import { AgentsResult, ConventionsResult, RunResult } from '../src/tools/schemas.js';
-import { agent, convention, finding, pr, repo, review, run } from './fixtures.js';
+import { AgentsResult, BlastRadiusResult, ConventionsResult, RunResult } from '../src/tools/schemas.js';
+import { agent, blast, convention, finding, pr, repo, review, run } from './fixtures.js';
 
 type FakeApi = { [K in keyof Api]: Api[K] extends (...a: never[]) => unknown ? ReturnType<typeof vi.fn<Api[K]>> : Api[K] };
 
@@ -26,6 +26,12 @@ function fakeApi(): FakeApi {
     listRuns: vi.fn<Api['listRuns']>(async () => [run()]),
     listReviews: vi.fn<Api['listReviews']>(async () => [review()]),
     listConventions: vi.fn<Api['listConventions']>(async () => [convention()]),
+    getBlastRadius: vi.fn<Api['getBlastRadius']>(async () => ({
+      changed_symbols: [],
+      downstream: [],
+      summary: '0 changed symbols · 0 callers · 0 endpoints · 0 crons',
+      degraded: false,
+    })),
   };
 }
 
@@ -93,7 +99,7 @@ describe('tool catalogue', () => {
     expect(byName.run_agent_on_pr!.title).toBe('Run review on a PR');
     expect(byName.get_findings!.title).toBe('Get review findings');
     expect(byName.get_conventions!.title).toBe('Get repo conventions');
-    expect(byName.get_blast_radius!.title).toBe('PR blast radius (not implemented)');
+    expect(byName.get_blast_radius!.title).toBe('PR blast radius');
 
     const readOnly = { readOnlyHint: true, openWorldHint: false };
     expect(byName.list_agents!.annotations).toEqual(readOnly);
@@ -281,10 +287,39 @@ describe('get_conventions', () => {
 });
 
 describe('get_blast_radius', () => {
-  it('is a stub that returns isError with a next step, despite having an outputSchema', async () => {
-    const r = await call('get_blast_radius', { repo: 'acme/api', pr: 42 });
-    expectErr(r, 'get_blast_radius is not implemented yet. Use get_findings for review results of this PR.');
-    expect(api.listRepos).not.toHaveBeenCalled();
+  it('returns the API payload unchanged plus the resolved repo and PR number', async () => {
+    const payload = blast();
+    api.getBlastRadius.mockResolvedValue(payload);
+    const out = expectOk(await call('get_blast_radius', { repo: 'acme/api', pr: 42 }), BlastRadiusResult);
+    expect(out).toEqual({ ...payload, repo: 'acme/api', pr: 42 });
+    expect(api.getBlastRadius).toHaveBeenCalledTimes(1);
+    expect(api.getBlastRadius).toHaveBeenCalledWith('pr-1');
+  });
+
+  it('passes a degraded payload with its reason through', async () => {
+    api.getBlastRadius.mockResolvedValue(blast({ degraded: true, reason: 'index_partial' }));
+    const out = expectOk(await call('get_blast_radius', { repo: 'acme/api', pr: 42 }), BlastRadiusResult);
+    expect(out).toMatchObject({ degraded: true, reason: 'index_partial' });
+  });
+
+  it('errors with the PR-not-found text and never syncs PRs when the PR is unknown', async () => {
+    api.getPullByNumber.mockRejectedValue(new ApiError('not_found', 'nf', 404));
+    expectErr(
+      await call('get_blast_radius', { repo: 'acme/api', pr: 9 }),
+      'PR #9 not found in acme/api (only open and recently closed PRs are imported). Check the number.',
+    );
+    expect(api.syncPulls).not.toHaveBeenCalled();
+    expect(api.getBlastRadius).not.toHaveBeenCalled();
+  });
+
+  it('errors on an unknown repo without asking for the blast radius', async () => {
+    expectErr(await call('get_blast_radius', { repo: 'x/y', pr: 42 }), /^Repository "x\/y" is not in DevDigest\./);
+    expect(api.getBlastRadius).not.toHaveBeenCalled();
+  });
+
+  it('turns an API 404 into an error result instead of throwing', async () => {
+    api.getBlastRadius.mockRejectedValue(new ApiError('not_found', 'Pull request not found', 404));
+    expectErr(await call('get_blast_radius', { repo: 'acme/api', pr: 42 }), 'Pull request not found');
   });
 });
 

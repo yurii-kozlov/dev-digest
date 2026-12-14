@@ -1,5 +1,6 @@
 import type {
   Agent,
+  BlastRadiusResponse,
   ConventionCandidate,
   FindingRecord,
   PrMeta,
@@ -134,4 +135,21 @@ export function jsonResponse(status: number, body: unknown): Response {
     status,
     headers: { 'content-type': 'application/json' },
   });
+}
+
+export function blast(over: Partial<BlastRadiusResponse> = {}): BlastRadiusResponse {
+  return {
+    changed_symbols: [{ name: 'rateLimit', file: 'src/rl.ts', kind: 'function' }],
+    downstream: [
+      {
+        symbol: 'rateLimit',
+        callers: [{ name: 'publicRouter', file: 'src/router.ts', line: 23 }],
+        endpoints_affected: ['GET /api/x'],
+        crons_affected: ['nightly-sync'],
+      },
+    ],
+    summary: '1 changed symbol · 1 caller · 1 endpoint · 1 cron',
+    degraded: false,
+    ...over,
+  };
 }
