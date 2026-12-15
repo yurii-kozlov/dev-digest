@@ -1,0 +1,40 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  overlay: { position: "fixed", inset: 0, zIndex: 60, padding: 16, display: "flex" } satisfies CSSProperties,
+  backdrop: {
+    position: "absolute",
+    inset: 0,
+    background: "rgba(0, 0, 0, 0.6)",
+    animation: "ddfadein .15s ease",
+  } satisfies CSSProperties,
+  panel: {
+    position: "relative",
+    flex: 1,
+    minWidth: 0,
+    background: "var(--bg-elevated)",
+    border: "1px solid var(--border-strong)",
+    borderRadius: 14,
+    boxShadow: "var(--shadow-modal)",
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+    animation: "ddpop .18s ease",
+  } satisfies CSSProperties,
+  close: {
+    position: "absolute",
+    top: 14,
+    right: 14,
+    zIndex: 1,
+    width: 32,
+    height: 32,
+    display: "grid",
+    placeItems: "center",
+    borderRadius: 8,
+    border: "1px solid transparent",
+    background: "transparent",
+    color: "var(--text-secondary)",
+    cursor: "pointer",
+  } satisfies CSSProperties,
+  body: { flex: 1, minHeight: 0, paddingTop: 40 } satisfies CSSProperties,
+} as const;

@@ -26,6 +26,8 @@ export interface PullDiffStats {
 
 export interface PullStore {
   findRepo(workspaceId: string, repoId: string): Promise<PullRepoRef | undefined>;
+  /** One persisted PR by its GitHub number (workspace-scoped). DB only; no score/cost/findings. */
+  findByNumber(workspaceId: string, repoId: string, number: number): Promise<PrMeta | undefined>;
   /** Idempotent import: insert new PRs, refresh title/head/status/updated_at of known ones. */
   upsertFromGitHub(workspaceId: string, repoId: string, pulls: PrMeta[]): Promise<void>;
   listMissingDiffStats(repoId: string, limit: number): Promise<PullMissingStats[]>;

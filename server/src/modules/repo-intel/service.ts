@@ -296,7 +296,7 @@ export class RepoIntelService implements RepoIntel {
 
     return {
       changedSymbols,
-      callers: callerRows,
+      callers: capCallersPerSymbol(callerRows, MAX_CALLERS_PER_SYMBOL),
       impactedEndpoints: [...endpoints],
       degraded: true,
       reason: 'no_data',
@@ -383,7 +383,7 @@ export class RepoIntelService implements RepoIntel {
 
     return {
       changedSymbols,
-      callers: callers.slice(0, MAX_CALLERS_PER_SYMBOL),
+      callers: capCallersPerSymbol(callers, MAX_CALLERS_PER_SYMBOL),
       impactedEndpoints: [...endpoints],
       factsByFile,
       degraded: false,
@@ -726,6 +726,21 @@ const JUNK_PATH_PATTERNS = [
   'eslint',
   'prettier',
 ] as const;
+
+/**
+ * Keep at most `max` callers per changed symbol (`viaSymbol`), preserving input
+ * order — callers arrive rank-sorted, so each symbol keeps its highest-ranked ones.
+ * A single global slice would let one busy symbol starve every other symbol.
+ */
+export function capCallersPerSymbol(callers: BlastCallerRow[], max: number): BlastCallerRow[] {
+  const kept = new Map<string, number>();
+  return callers.filter((c) => {
+    const n = kept.get(c.viaSymbol) ?? 0;
+    if (n >= max) return false;
+    kept.set(c.viaSymbol, n + 1);
+    return true;
+  });
+}
 
 function isJunkPath(path: string): boolean {
   const lower = path.toLowerCase();

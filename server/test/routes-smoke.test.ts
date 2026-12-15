@@ -111,4 +111,40 @@ describe('routes (no DB)', () => {
     expect(res.statusCode).toBeLessThan(500);
     await app.close();
   });
+
+  it('GET /pulls/:id/blast with a non-uuid id → 422 validation error', async () => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/pulls/not-a-uuid/blast' });
+    // 422 (validation), not 404: proves the route is registered and validates its params.
+    expect(res.statusCode).toBe(422);
+    await app.close();
+  });
+
+  it('GET /pulls/:id/history with a non-uuid id → 422 validation error', async () => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/pulls/not-a-uuid/history' });
+    expect(res.statusCode).toBe(422);
+    await app.close();
+  });
+
+  it.each(['0', '-1', 'abc', '1.5'])('GET /repos/:id/pulls/%s → 4xx validation error', async (num) => {
+    const app = await buildApp({ config });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/repos/00000000-0000-0000-0000-000000000001/pulls/${num}`,
+    });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect(res.statusCode).toBeLessThan(500);
+    expect(res.json().error.code).toBe('validation_error');
+    await app.close();
+  });
+
+  it('GET /repos/:id/pulls/:number with a non-uuid repo id → 4xx validation error', async () => {
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/repos/not-a-uuid/pulls/1' });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect(res.statusCode).toBeLessThan(500);
+    expect(res.json().error.code).toBe('validation_error');
+    await app.close();
+  });
 });

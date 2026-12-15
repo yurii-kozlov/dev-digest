@@ -8,6 +8,7 @@ import type {
   PullRepoRef,
   PullStore,
 } from './ports.js';
+import { deriveReviewStatus } from './status.js';
 
 /** Drizzle implementation of the pulls `PullStore` port. */
 export class PullRepository implements PullStore {
@@ -19,6 +20,45 @@ export class PullRepository implements PullStore {
       .from(t.repos)
       .where(and(eq(t.repos.workspaceId, workspaceId), eq(t.repos.id, repoId)));
     return repo;
+  }
+
+  async findByNumber(
+    workspaceId: string,
+    repoId: string,
+    number: number,
+  ): Promise<PrMeta | undefined> {
+    const [r] = await this.db
+      .select()
+      .from(t.pullRequests)
+      .where(
+        and(
+          eq(t.pullRequests.workspaceId, workspaceId),
+          eq(t.pullRequests.repoId, repoId),
+          eq(t.pullRequests.number, number),
+        ),
+      );
+    if (!r) return undefined;
+    return {
+      id: r.id,
+      number: r.number,
+      title: r.title,
+      author: r.author,
+      branch: r.branch,
+      base: r.base,
+      head_sha: r.headSha,
+      additions: r.additions,
+      deletions: r.deletions,
+      files_count: r.filesCount,
+      status: deriveReviewStatus({
+        ghStatus: r.status,
+        lastReviewedSha: r.lastReviewedSha,
+        headSha: r.headSha,
+        updatedAt: r.updatedAt,
+        now: Date.now(),
+      }),
+      opened_at: r.openedAt?.toISOString() ?? null,
+      updated_at: r.updatedAt?.toISOString() ?? null,
+    };
   }
 
   async upsertFromGitHub(workspaceId: string, repoId: string, pulls: PrMeta[]): Promise<void> {

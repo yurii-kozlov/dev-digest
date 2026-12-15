@@ -38,6 +38,7 @@ Not here:
 | `client/**` | `client/INSIGHTS.md` |
 | `reviewer-core/**` | `reviewer-core/INSIGHTS.md` |
 | `e2e/**` | `e2e/INSIGHTS.md` |
+| `mcp/**` | `mcp/INSIGHTS.md` |
 | `scripts/`, `docker-compose*`, the repo root, or several packages at once | `INSIGHTS.md` (repo root) |
 
 If a finding belongs to one package but bites another, write it in the package that owns the fix.

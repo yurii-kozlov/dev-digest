@@ -1,4 +1,4 @@
-import type { GitHubClient } from '@devdigest/shared';
+import type { GitHubClient, PrMeta } from '@devdigest/shared';
 import { NotFoundError } from '../../platform/errors.js';
 import type { PullRepoRef, PullStore, SyncLogger } from './ports.js';
 import { DIFF_STATS_BACKFILL_LIMIT } from './constants.js';
@@ -22,6 +22,14 @@ export class PullSyncService {
     const repo = await this.pulls.findRepo(workspaceId, repoId);
     if (!repo) throw new NotFoundError('Repo not found');
     return repo;
+  }
+
+  /** Persisted PR by number (DB only, no GitHub sync). */
+  async getByNumber(workspaceId: string, repoId: string, number: number): Promise<PrMeta> {
+    const repo = await this.findRepo(workspaceId, repoId);
+    const pr = await this.pulls.findByNumber(workspaceId, repo.id, number);
+    if (!pr) throw new NotFoundError('Pull request not found');
+    return pr;
   }
 
   /**

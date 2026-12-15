@@ -30,7 +30,13 @@ class FakeStore implements PullStore {
   statsUpdates: Array<{ id: string; stats: PullDiffStats }> = [];
   polled: Array<{ repoId: string; at: Date }> = [];
   missing: PullMissingStats[] = [];
+  found: Array<{ workspaceId: string; repoId: string; number: number }> = [];
+  byNumber = new Map<number, PrMeta>();
   constructor(private repo: PullRepoRef | undefined = REPO) {}
+  async findByNumber(workspaceId: string, repoId: string, number: number) {
+    this.found.push({ workspaceId, repoId, number });
+    return this.byNumber.get(number);
+  }
   async findRepo(_ws: string, repoId: string) {
     return this.repo && this.repo.id === repoId ? this.repo : undefined;
   }
@@ -70,6 +76,30 @@ describe('PullSyncService', () => {
   it('findRepo throws NotFoundError for a repo outside the workspace', async () => {
     const svc = new PullSyncService({ pulls: new FakeStore(undefined), github: async () => fakeGitHub() });
     await expect(svc.findRepo('ws', 'nope')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('getByNumber returns the stored PR, looked up by the resolved repo id and number', async () => {
+    const store = new FakeStore();
+    store.byNumber.set(7, pr(7));
+    const svc = new PullSyncService({ pulls: store, github: async () => fakeGitHub() });
+    await expect(svc.getByNumber('ws', REPO.id, 7)).resolves.toEqual(pr(7));
+    expect(store.found).toEqual([{ workspaceId: 'ws', repoId: REPO.id, number: 7 }]);
+  });
+
+  it('getByNumber throws "Repo not found" for an unknown repo without querying PRs', async () => {
+    const store = new FakeStore(undefined);
+    const svc = new PullSyncService({ pulls: store, github: async () => fakeGitHub() });
+    const err = await svc.getByNumber('ws', 'nope', 7).catch((e) => e);
+    expect(err).toBeInstanceOf(NotFoundError);
+    expect(err.message).toBe('Repo not found');
+    expect(store.found).toHaveLength(0);
+  });
+
+  it('getByNumber throws "Pull request not found" when the repo exists but the PR does not', async () => {
+    const svc = new PullSyncService({ pulls: new FakeStore(), github: async () => fakeGitHub() });
+    const err = await svc.getByNumber('ws', REPO.id, 99).catch((e) => e);
+    expect(err).toBeInstanceOf(NotFoundError);
+    expect(err.message).toBe('Pull request not found');
   });
 
   it('poll upserts the GitHub list, stamps last_polled_at and reports the count', async () => {
