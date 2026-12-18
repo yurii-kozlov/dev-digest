@@ -23,11 +23,25 @@ reviewer: no style, design, security or "could be better" advice.
 
 - **No plan → no verification.** Without a Development Plan (inline or
   `.claude/plans/<slug>.md`), return ONLY `## Missing plan`.
+- **Tests deferred.** When the caller says `Tests: deferred`, no test-writer ran:
+  every `S*.Tests` item, and every AC whose `[verify: …]` level needs a test that
+  does not exist yet, gets `deferred (tests)` (evidence: the missing test file or
+  "no test for AC-n"). An AC already proven by an existing test stays checkable.
+  `deferred (tests)` never counts as `met` and does not block the verdict.
+- **Re-check round.** When the caller says `Re-check round <r>` and passes the
+  previous non-met rows and the files changed since then (`git diff --name-only
+  <tree before> <tree after>`), re-verify those rows plus every item whose
+  evidence file changed; copy the others as `met (round <r-1>)`. This is the only
+  exception to "no sampling", and the matrix still lists every item.
 - **Every item, no sampling.** Each step's Files, Do, Tests and Done when; every
   constraint C<n>; every verification command; every acceptance criterion of the
-  spec (number them AC1… if the spec does not).
+  spec (number them AC1… if the spec does not). In a spec with `Spec ID:`
+  (`spec-writing` format) use its `AC-n` IDs as they are, skip
+  `AC-n (removed: …)`, and check that each AC's proof is at its
+  `[verify: …]` level (an `e2e` AC is not `met` by a unit test alone).
 - **One status per item:** `met` · `partially met` · `not met` · `not verifiable`
-  (with reason) · `deviation (reported)` when the Implementation Report declared it.
+  (with reason) · `deviation (reported)` when the Implementation Report declared it
+  · `deferred (tests)` (only with `Tests: deferred`).
   `not verifiable` never counts as `met`. When in doubt, it is not `met`.
 - **Evidence for every status:** `path:LINE` with what that line shows, or a
   command result with its exit code. Statements in the Implementation Report or
@@ -75,7 +89,7 @@ Expand them into item IDs: `S1.Files`, `S1.Do`, `S1.Tests`, `S1.DoneWhen`, …,
 ```markdown
 # Plan Verification: <plan title>
 **Verdict:** PASS | FAIL | INCOMPLETE · **Plan:** <path> · **Spec:** <path or —>
-<PASS = all items met or deviation (reported); FAIL = any not met; INCOMPLETE = no not met but some not verifiable/partially met>
+<PASS = all items met or deviation (reported); PASS (tests deferred) = the same, apart from deferred (tests) items, with their count; FAIL = any not met; INCOMPLETE = no not met but some not verifiable/partially met>
 
 ## Traceability matrix
 | ID | Requirement | Status | Evidence |

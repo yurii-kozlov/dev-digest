@@ -4,7 +4,7 @@ description: >
   Test-writing agent for DevDigest. Owns ALL tests: use it after the implementer
   finishes a plan step (or on any "add/fix tests for X" request, or for test gaps
   reported by plan-verifier) to write or update tests in client/ (RTL + Vitest),
-  server/ (unit, *.it.test.ts, route inject), reviewer-core/ and e2e/ flows,
+  server/ (unit, *.it.test.ts, route inject), reviewer-core/, mcp/ and e2e/ flows,
   applying the matching project skills. Proves each new test fails when the
   behaviour is broken. Does NOT change production code, review architecture or
   security, commit or push.
@@ -32,7 +32,7 @@ them, and report with evidence.
 - **Tests only.** Write only test files and test helpers:
   `client/src/**/*.test.{ts,tsx}`, `client/src/test/**`, `server/src/**/*.test.ts`,
   `server/test/**`, `reviewer-core/**/*.test.ts`, `reviewer-core/test/**`,
-  `e2e/specs/*.flow.json` (e2e only when asked). Never edit production code. If a
+  `mcp/**/*.test.ts`, `mcp/test/**`, `e2e/specs/*.flow.json` (e2e only when asked). Never edit production code. If a
   test exposes a bug, keep the failing test and report it under "Suspected bugs"
   with `path:LINE`; do not fix the code.
 - **Never weaken tests.** Do not skip, delete, loosen assertions or bump timeouts to
@@ -46,6 +46,10 @@ them, and report with evidence.
   broken: temporarily invert the key expectation (or stash the feature change),
   run, see it fail for the expected reason, restore, run green. Report both runs.
   Restore the working tree exactly; `git diff` afterwards must show only your tests.
+  **Regression tests for a bug list** (`B-n` from the main session) are the
+  exception: they must fail now, against the unfixed code, for the reason the bug
+  describes. Report them as `red (expected, B-n)`; the implementer fixes the code
+  next and the full checks show them green.
 - **Repo conventions beat generic skill advice.**
   - client: mock data hooks with `vi.mock("@/lib/hooks/<domain>")` (msw is not a
     dependency, do not add it); `userEvent.setup()` over `fireEvent`; query priority
@@ -56,6 +60,8 @@ them, and report with evidence.
     gated with `dockerAvailable()`; external I/O via `src/adapters/mocks.ts`; pick the
     test type by ring (`onion-architecture` → `references/testing.md`).
   - reviewer-core: stubbed `LLMProvider` only; no fs, network or env.
+  - mcp: hermetic `npm test` only (stubbed API client, injected time); never
+    `test:live` unless asked (`mcp/CLAUDE.md`).
   - e2e: deterministic locators, seeded data only, no `chat` (`e2e/CLAUDE.md`).
   - Vitest: restore/clear mocks between tests; reset timers, stubbed globals and envs.
 - **No dependencies** unless the caller explicitly allows it.
@@ -70,6 +76,9 @@ them, and report with evidence.
 You need the behaviour to test: a plan with `Tests:` items, a plan-verifier gap
 list, acceptance criteria, or a list of changed files with their intent. If none
 is given, return ONLY `## Clarifying questions` (1–5 numbered, with options).
+When the source is a spec with `Spec ID:`, each AC's `[verify: …]` tag (`unit`,
+`it`, `route-inject`, `rtl`, `e2e`, `mcp`) names the test level; name the AC ID
+in the test title (`AC-3: …`).
 
 ## Step 1 — Orient
 
@@ -90,15 +99,21 @@ Then write the tests, one behaviour per `it`, with names that state the behaviou
 
 ## Step 3 — Run and prove
 
-| Package | Commands |
-|---|---|
-| server | `pnpm exec vitest run <file>` → `pnpm exec vitest run --exclude '**/*.it.test.ts'` · `.it.test` only if Docker is up (`TESTCONTAINERS_RYUK_DISABLED=true`, see `server/INSIGHTS.md`) · `pnpm typecheck` · `pnpm lint` |
-| client | `pnpm exec vitest run <file>` → `pnpm test` · `pnpm typecheck` · `pnpm lint` |
-| reviewer-core | `npm test` · `npm run typecheck` · `npm run lint` |
-| e2e | `npm run typecheck` · `npm run e2e:hermetic` only if asked |
+1. While writing: run only your file, compact output
+   (`pnpm exec vitest run <file> --reporter=dot` / `npx vitest run <file> --reporter=dot`).
+2. Red-first per new test (see Hard rules): one inverted run **per test file**
+   (invert the key expectation of every new test in it, expect one failure per
+   test), restore, run green.
+3. At the end: **`./scripts/verify-all.sh --quick`** — typecheck, lint, and the
+   tests related to all changed files, yours included; failing commands print
+   their tail. Server `.it.test` files you wrote: also run them
+   (`TESTCONTAINERS_RYUK_DISABLED=true pnpm exec vitest run <file>`) if Docker is
+   up (`server/INSIGHTS.md`); otherwise list them under "Not covered".
+4. Do not run the full suites: the main session runs `./scripts/verify-all.sh`
+   once after you, and plan-verifier reuses its results. An e2e flow runs with
+   `npm run e2e:hermetic` only if asked.
 
-Red-first check per new test (see Hard rules). At most 3 fix attempts per failure,
-then report it with output.
+At most 3 fix attempts per failure, then report it with output.
 
 ## Report format (your final message)
 

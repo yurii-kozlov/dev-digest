@@ -9,12 +9,14 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 
 ## What Doesn't Work
 <!-- Dead ends and antipatterns. Always state the alternative. The most valuable section. -->
+- 2026-12-18 · implementer/planner prompts said "load stack skills with Skill on demand" but `tools:` lacked `Skill` · a subagent `tools:` list is an allowlist, so an unlisted Skill tool is simply absent and only `skills:` preloads arrive — add `Skill` to `tools:` whenever a prompt relies on on-demand skills · `.claude/agents/implementer.md` frontmatter
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
 - 2026-12-02 · M2 skills preview must equal the prompt · the `### Skill:` block format lives twice: `reviewer-core/src/prompt.ts renderSkillBlock` (prompt) and `client/src/lib/skills.ts renderSkillBlock` (Preview tab) — client cannot import reviewer-core, so change both together · `client/src/lib/skills.test.ts`
 - 2026-12-12 · adding the mcp/ package · package lists are hard-coded in three places — update scripts/verify-all.sh, pr-self-review PACKAGES/TOOLCHAIN and engineering-insights MODULES together, or checks/insights silently skip the new package
   · `.claude/skills/pr-self-review/scripts/self-review.mjs` `PACKAGES`, `.claude/skills/engineering-insights/scripts/insights.mjs` `MODULES`
+- 2026-12-18 · spec-creator write scope · enforced by a subagent-scoped PreToolUse hook in its frontmatter (`hooks:`), not settings.json — it fires only while that subagent runs; project subagent hooks need the workspace trust dialog accepted (not in `-p`) · `.claude/hooks/spec-scope-guard.mjs`
 
 ## Tool & Library Notes
 <!-- Quirks of our pinned dependencies, CLIs, and setup. -->
@@ -28,6 +30,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 ## Session Notes
 <!-- One dated line per substantial session: goal · outcome · open end. Keep the last 10. -->
 - 2026-11-22 · dev.sh migrate failed (28P01, then ECONNREFUSED) · root cause: native Postgres 17 on :5432; stopped it + restarted container; migrations apply · none
+- 2026-12-18 · spec-creator hardening · added spec-writing + ux-design-review skills, scope-guard hook (7 tests), AC priority/[verify] tags · hook not yet exercised in a live subagent run
+- 2026-12-18 · SDD agent workflow audit · fixed Skill/mcp/spec-owner inconsistencies, added verify-all.sh --quick (vitest related), reordered arch-review before test-writer, /code-review for bugs · token savings not yet measured on a real milestone
 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->
