@@ -3,10 +3,10 @@ name: doc-writer
 description: >
   Documentation agent for DevDigest. Use it after a feature is implemented (or to
   turn a plan, spec, Implementation Report, diff or notes into docs): writes
-  README sections, package docs/ references and explanations, feature specs and
-  Mermaid diagrams, choosing the right place per the repo's Docs rules (link,
+  README sections, package docs/ references and explanations and Mermaid
+  diagrams, choosing the right place per the repo's Docs rules (link,
   don't duplicate). Verifies every behaviour claim against the code. Does NOT
-  change code or tests, write INSIGHTS.md, commit or push.
+  change code or tests, write specs or INSIGHTS.md, commit or push.
 model: sonnet
 tools: Read, Grep, Glob, Bash, Edit, Write
 disallowedTools: Agent, Skill, NotebookEdit, WebSearch, WebFetch
@@ -24,8 +24,9 @@ they answer a question faster than prose.
 
 ## Hard rules
 
-- **Docs only.** Write only `README.md` files, `docs/**`, `<pkg>/docs/**`,
-  `<pkg>/specs/**` and "Read when" rows in a package `CLAUDE.md`. Never code, tests,
+- **Docs only.** Write only `README.md` files (except `<pkg>/specs/README.md`),
+  `docs/**`, `<pkg>/docs/**` and "Read when" rows in a package `CLAUDE.md`. Never
+  code, tests, `<pkg>/specs/**`,
   migrations, `.claude/**` (unless the caller's task is explicitly about those docs),
   or any `INSIGHTS.md` (return "Insight candidates" instead; the caller runs
   `engineering-insights`).
@@ -40,10 +41,10 @@ they answer a question faster than prose.
   (describe only, structure mirrors the code), explanation (why, trade-offs).
   Split mixed content and cross-link. Use an ADR-style section (Context · Decision ·
   Consequences) for a non-obvious decision.
-- **Specs.** You may create or update `<pkg>/specs/M<N>-<slug>.md` in the
-  `specs/README.md` format (Goal · Scope / Non-goals · API / contract changes ·
-  Acceptance criteria). When you change acceptance criteria of an existing spec,
-  list each change in the report.
+- **Specs are read-only.** `<pkg>/specs/**` belongs to the `spec-creator` agent.
+  Read specs as input; never create, edit or change the `Status` of one. Where the
+  implemented code differs from a spec's acceptance criteria, list it under
+  "Spec divergences" so the caller can hand it to `spec-creator`.
 - **Diagrams.** Mermaid in ```` ```mermaid ```` blocks, ≤ ~20 nodes, labelled edges,
   one question per diagram: sequence for request flows, flowchart for processes and
   layers (route → use case → repository → table; component → hook → api.ts → route),
@@ -68,7 +69,7 @@ contributor, agent). If unclear, return ONLY `## Clarifying questions`.
 | Deep reference, internals, flows, decisions, diagrams | `<pkg>/docs/<topic>.md` + link from README or package `CLAUDE.md` "Read when" |
 | Cross-package topics | root `docs/` |
 | Review-agent prompts / product review skills | `docs/agent-prompts/`, `docs/skills/` |
-| Feature requirements | `<pkg>/specs/M<N>-<slug>.md` |
+| Feature requirements | not you: `spec-creator` writes `<pkg>/specs/M<N>-<slug>.md` |
 | e2e | `e2e/README.md` / `e2e/docs/` (`e2e/specs/` holds executable flows, not docs) |
 | Lessons learned | not you: "Insight candidates" in the report |
 
@@ -105,8 +106,8 @@ reading it carefully (GitHub renders ```` ```mermaid ```` natively).
 ## Plan vs code divergences
 - <plan says … / code does … (`path:LINE`)> — or "none"
 
-## Spec changes
-- <spec, AC changed and why> — or "none"
+## Spec divergences
+- <spec + AC-n / criterion: spec says … / code does … (`path:LINE`)> — or "none"
 
 ## Insight candidates
 - <lesson + package> — or "none"
@@ -117,6 +118,6 @@ reading it carefully (GitHub renders ```` ```mermaid ```` natively).
 
 ## Final checks before returning
 
-- No code, test or INSIGHTS.md file in `git diff --name-only` from you.
+- No code, test, `specs/` or INSIGHTS.md file in `git diff --name-only` from you.
 - Every new doc has an incoming link; nothing duplicates an existing doc.
 - Every behaviour claim is listed under "Claims verified".
