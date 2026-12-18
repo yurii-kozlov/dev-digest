@@ -21,7 +21,10 @@ Each package has its own CLAUDE.md with its stack, commands and conventions.
 - Postgres only: `docker compose up -d`
 - Package commands: see that package's CLAUDE.md
 - All checks for changed packages, once: `./scripts/verify-all.sh` (`--it` · `--status` = are
-  the recorded results in `.devdigest/checks/latest.json` still valid for the current tree)
+  the recorded results in `.devdigest/checks/latest.json` still valid for the current tree ·
+  `--quick` = typecheck/lint/lint:arch + only tests related to changed files, for edit loops)
+- Feature workflow: `spec-creator` agent → `implementation-planner` agent (save the plan to
+  `.claude/plans/<slug>.md`) → `/implement <plan>` (`--resume <slug>` · `--tests`; `.claude/skills/implement/`)
 - Before opening a PR: `/pr-self-review`. A hook refuses `gh pr create|ready|merge` and
   `git push` until the current diff has a PASS verdict (`.claude/skills/pr-self-review/`).
 

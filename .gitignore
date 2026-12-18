@@ -27,3 +27,6 @@ test-results/
 
 # verify-all.sh results (tied to the working-tree hash)
 .devdigest/checks/
+
+# /implement workflow state (per plan: stage, rounds, findings, tree snapshots)
+.devdigest/implement/
