@@ -20,6 +20,7 @@ export {
   type IntentContext,
   type SkillBlock,
   type PromptParts,
+  type ProjectContextDoc,
   type AssembledPrompt,
 } from './prompt.js';
 

@@ -192,4 +192,41 @@ describe('reviewPullRequest (engine)', () => {
     );
     expect(outcome.assembly.skills).toContain('### Skill: flaky-tests');
   });
+
+  it('AC-8 / NFR-3: every per-file call of a map-reduce review carries the same project context, with no extra calls', async () => {
+    const llm = new MockLLMProvider('openai', { structured: fixture });
+    const fileDiff = (path: string) =>
+      `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -10,1 +10,2 @@\n   a,\n+  b,`;
+    const diff = await new MockGitClient({
+      diff: `${fileDiff('src/config.ts')}\n${fileDiff('src/other.ts')}`,
+    }).diff();
+
+    const outcome = await reviewPullRequest({
+      systemPrompt: 's',
+      model: 'gpt-4.1',
+      diff,
+      llm,
+      strategy: 'map-reduce',
+      projectContext: [
+        { path: 'specs/public-api.md', type: 'specs', content: 'RULE-ONE' },
+        { path: 'docs/architecture.md', type: 'docs', content: 'RULE-TWO' },
+      ],
+    });
+
+    expect(outcome.mode).toBe('map-reduce');
+    expect(llm.calls.map((c) => c.method)).toEqual(['completeStructured', 'completeStructured']);
+    const users = llm.calls.map(
+      (c) =>
+        (c.req as { messages: { role: string; content: string }[] }).messages.find(
+          (m) => m.role === 'user',
+        )!.content,
+    );
+    expect(outcome.assembly.specs).toContain(
+      '<untrusted source="project-context:specs/public-api.md">\nRULE-ONE\n</untrusted>\n\n' +
+        '<untrusted source="project-context:docs/architecture.md">\nRULE-TWO\n</untrusted>',
+    );
+    for (const user of users) {
+      expect(user).toContain(`## Project context\n${outcome.assembly.specs}\n\n## Diff to review`);
+    }
+  });
 });
