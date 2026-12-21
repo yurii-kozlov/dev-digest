@@ -1,0 +1,18 @@
+{
+  "name": "Run trace shows the project context attached to a review",
+  "description": "M5. From PR #482, open the Agent runs tab and the seeded demo run's trace drawer (General Reviewer, model seed-trace). Expands the 'Project context — attached specs (untrusted)' prompt block and confirms the attached doc text, then checks the 'Specs read' row lists the included doc and the skipped (missing) one. Read-only seeded data (no model call). Assumes a freshly-seeded DB where acme/payments-api (PR #482) is the first repo — run via the hermetic stack (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Agent runs"], "label": "switch to the Agent runs tab" },
+    { "cmd": ["wait", "--url", "tab=findings"], "label": "findings tab is active in the URL" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Open run trace & logs"], "label": "open the seeded run's trace drawer" },
+    { "cmd": ["wait", "--text", "Specs read"], "label": "the Specs read row renders" },
+    { "cmd": ["wait", "--text", "skipped: not found"], "label": "the missing doc is shown as skipped" },
+    { "cmd": ["find", "text", "Project context — attached specs (untrusted)", "click"], "label": "expand the project context prompt block" },
+    { "cmd": ["wait", "--text", "Public endpoints must be rate limited."], "label": "the attached doc text is visible" }
+  ]
+}
