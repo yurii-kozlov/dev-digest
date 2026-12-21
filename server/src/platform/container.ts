@@ -40,6 +40,7 @@ import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
 import { ProjectContextRepository } from '../modules/project-context/infrastructure/project-context.repository.js';
 import { type DocFileSource, FsDocFileSource } from '../adapters/doc-files/index.js';
+import { type ManifestParser, LibManifestParser } from '../adapters/manifests/index.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -64,6 +65,8 @@ export interface ContainerOverrides {
   tokenizer?: Tokenizer;
   /** Project-context doc reader (M5) — tests inject `FakeDocFiles`. */
   docFiles?: DocFileSource;
+  /** Manifest parsing for the onboarding facts. */
+  manifests?: ManifestParser;
 }
 
 export class Container {
@@ -98,6 +101,7 @@ export class Container {
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
   private _docFiles?: DocFileSource;
+  private _manifests?: ManifestParser;
   private _projectContextRepo?: ProjectContextRepository;
   private _priceBook?: PriceBook;
 
@@ -196,6 +200,13 @@ export class Container {
     if (this.overrides.docFiles) return this.overrides.docFiles;
     this._docFiles ??= new FsDocFileSource(this.git);
     return this._docFiles;
+  }
+
+  /** Parses repo manifests (package.json, pyproject, Makefile, Compose, env names). */
+  get manifests(): ManifestParser {
+    if (this.overrides.manifests) return this.overrides.manifests;
+    this._manifests ??= new LibManifestParser();
+    return this._manifests;
   }
 
   /** Token counter (js-tiktoken) for the repo-map budget search. */

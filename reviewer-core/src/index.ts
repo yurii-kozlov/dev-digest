@@ -32,8 +32,12 @@ export {
   toJsonSchema,
   extractJson,
   parseWithRepair,
+  StructuredOutputError,
+  isStructuredOutputError,
   type JsonSchema,
   type ParseResult,
+  type StructuredOutputInfo,
+  type StructuredOutputFailure,
 } from './llm/structured.js';
 
 // Map-reduce helpers (reduce partials, slice a file's diff).

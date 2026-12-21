@@ -9,6 +9,8 @@ import { zodResponseFormat } from 'openai/helpers/zod';
  *   `response_format: json_schema` AND Anthropic forced tool-use `input_schema`.
  * - `parseWithRepair` validates raw model text against the Zod schema and, on
  *   failure, returns a reprompt instruction so the caller can retry-on-error.
+ * - `StructuredOutputError` / `isStructuredOutputError` tell "the model answered
+ *   with invalid output" apart from a failed call.
  */
 
 export interface JsonSchema {
@@ -81,4 +83,38 @@ export function parseWithRepair<T>(schema: z.ZodType<T>, raw: string): ParseResu
     error: issues,
     repromptMessage: `Your JSON did not match the required schema. Fix these and return ONLY valid JSON:\n${issues}`,
   };
+}
+
+/** What a provider knows when the output stayed invalid after every attempt. */
+export interface StructuredOutputInfo {
+  model: string;
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number | null;
+}
+
+/** Marker-based, so a provider-specific error class can satisfy the guard too. */
+export interface StructuredOutputFailure extends Error, StructuredOutputInfo {
+  readonly isStructuredOutput: true;
+}
+
+export class StructuredOutputError extends Error implements StructuredOutputFailure {
+  readonly isStructuredOutput = true;
+  readonly model: string;
+  readonly tokensIn: number;
+  readonly tokensOut: number;
+  readonly costUsd: number | null;
+
+  constructor(message: string, info: StructuredOutputInfo) {
+    super(message);
+    this.name = 'StructuredOutputError';
+    this.model = info.model;
+    this.tokensIn = info.tokensIn;
+    this.tokensOut = info.tokensOut;
+    this.costUsd = info.costUsd;
+  }
+}
+
+export function isStructuredOutputError(err: unknown): err is StructuredOutputFailure {
+  return err instanceof Error && (err as { isStructuredOutput?: unknown }).isStructuredOutput === true;
 }
