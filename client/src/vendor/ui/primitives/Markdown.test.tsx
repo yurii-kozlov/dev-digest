@@ -45,3 +45,28 @@ describe("safeUrlTransform", () => {
     expect(safeUrlTransform(input)).toBe(expected);
   });
 });
+
+/** SPEC-07: the tour page renders section text with nothing clickable. */
+describe("Markdown plainLinks", () => {
+  const source = "Read [the docs](https://example.com/docs), [js](javascript:alert(1)) and `buildApp`.";
+
+  it("SPEC-07 NFR-5: shows every link as its text only, with nothing clickable", () => {
+    const { container } = render(<Markdown plainLinks>{source}</Markdown>);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(container.querySelector("a, [href]")).toBeNull();
+    expect(container).toHaveTextContent("Read the docs, js and buildApp.");
+  });
+
+  it("SPEC-07 AC-5: keeps markdown such as code spans", () => {
+    render(<Markdown plainLinks>{source}</Markdown>);
+    expect(screen.getByText("buildApp").tagName).toBe("CODE");
+  });
+
+  it("SPEC-07 NFR-5: renders 0 script or other raw HTML elements", () => {
+    const { container } = render(
+      <Markdown plainLinks>{'<script>alert(1)</script>\n\n<b onclick="x()">bold</b> <iframe src="x"></iframe>'}</Markdown>,
+    );
+    expect(container.querySelector("script, b, iframe, [onclick]")).toBeNull();
+    expect(container).toHaveTextContent("<script>alert(1)</script>");
+  });
+});

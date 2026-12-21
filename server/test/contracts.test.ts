@@ -10,6 +10,8 @@ import {
   SmartDiff,
   Conformance,
   Onboarding,
+  OnboardingState,
+  OnboardingTour,
   EvalRun,
   MemoryItem,
   RunTrace,
@@ -242,5 +244,74 @@ describe('project context contracts (M5)', () => {
     expect(SetContextDocsBody.safeParse({ paths: paths(50) }).success).toBe(true);
     expect(SetContextDocsBody.safeParse({ paths: paths(51) }).success).toBe(false);
     expect(SetContextDocsBody.safeParse({ paths: ['specs/a.md', 'specs/a.md'] }).success).toBe(false);
+  });
+});
+
+describe('onboarding contracts (SPEC-06)', () => {
+  const oldValue = {
+    sections: [{ kind: 'architecture', title: 'T', body: 'b', links: [] }],
+  };
+  const section = (kind: string) => ({ kind, title: kind, body: '', links: [] });
+  const tour = {
+    source: 'skeleton',
+    skeleton_reason: 'index_unavailable',
+    generated_at: '2026-12-22T00:00:00.000Z',
+    commit_sha: 'abc',
+    index: { files_indexed: 0, files_total: 3, partial: true },
+    model: null,
+    cost_usd: null,
+    sections: [
+      'architecture',
+      'critical_paths',
+      'run_locally',
+      'reading_path',
+      'first_tasks',
+    ].map(section),
+  };
+
+  it('SPEC-06 NFR-11: an Onboarding value without the new fields still parses, with omitted_count 0', () => {
+    const parsed = Onboarding.parse(oldValue);
+    expect(parsed.sections[0]!.omitted_count).toBe(0);
+    expect(parsed.sections[0]!.items).toBeUndefined();
+  });
+
+  it('SPEC-06 AC-14: a section keeps its items, unavailable_reason and omitted_count', () => {
+    const parsed = Onboarding.parse({
+      sections: [
+        {
+          ...section('run_locally'),
+          items: [{ path: null, command: 'npm install', text: '' }],
+          unavailable_reason: 'none found',
+          omitted_count: 3,
+        },
+      ],
+    });
+    expect(parsed.sections[0]).toMatchObject({
+      items: [{ path: null, command: 'npm install', text: '' }],
+      unavailable_reason: 'none found',
+      omitted_count: 3,
+    });
+  });
+
+  it('SPEC-06 AC-8: a tour has exactly 5 sections and a known skeleton reason', () => {
+    expect(OnboardingTour.safeParse(tour).success).toBe(true);
+    expect(OnboardingTour.safeParse({ ...tour, sections: tour.sections.slice(1) }).success).toBe(
+      false,
+    );
+    expect(
+      OnboardingTour.safeParse({ ...tour, sections: [...tour.sections, section('extra')] }).success,
+    ).toBe(false);
+    expect(OnboardingTour.safeParse({ ...tour, skeleton_reason: 'other' }).success).toBe(false);
+  });
+
+  it('SPEC-06 AC-7: the state before any tour is "none" with a null tour', () => {
+    const state = {
+      repo_id: 'r1',
+      state: 'none',
+      tour: null,
+      outdated: false,
+      last_failure: null,
+    };
+    expect(OnboardingState.parse(state)).toEqual(state);
   });
 });
