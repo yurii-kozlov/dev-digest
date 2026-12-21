@@ -41,6 +41,7 @@ import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.j
 import { ProjectContextRepository } from '../modules/project-context/infrastructure/project-context.repository.js';
 import { type DocFileSource, FsDocFileSource } from '../adapters/doc-files/index.js';
 import { type ManifestParser, LibManifestParser } from '../adapters/manifests/index.js';
+import { OnboardingRepository } from '../modules/onboarding/infrastructure/onboarding.repository.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -102,6 +103,8 @@ export class Container {
   private _tokenizer?: Tokenizer;
   private _docFiles?: DocFileSource;
   private _manifests?: ManifestParser;
+  private _onboardingRepo?: OnboardingRepository;
+  private _onboardingJobs?: JobRunner;
   private _projectContextRepo?: ProjectContextRepository;
   private _priceBook?: PriceBook;
 
@@ -207,6 +210,22 @@ export class Container {
     if (this.overrides.manifests) return this.overrides.manifests;
     this._manifests ??= new LibManifestParser();
     return this._manifests;
+  }
+
+  get onboardingRepo(): OnboardingRepository {
+    return (this._onboardingRepo ??= new OnboardingRepository(this.db));
+  }
+
+  /**
+   * A queue of its own for onboarding tours, so index runs and other repos' tours
+   * do not use up a tour's time limit. No retries: nothing runs twice.
+   */
+  get onboardingJobs(): JobRunner {
+    return (this._onboardingJobs ??= new JobRunner(this.db, {
+      concurrency: 16,
+      retries: 0,
+      timeoutMs: 110_000,
+    }));
   }
 
   /** Token counter (js-tiktoken) for the repo-map budget search. */
