@@ -9,6 +9,7 @@ import type { Skill } from "@devdigest/shared";
 import { SkillTypeBadge } from "../../../../components/skill-type-badge";
 import { SKILL_TYPE_COLOR } from "../../../../lib/skills";
 import { SkillConfigForm } from "../SkillConfigForm";
+import { ContextTab } from "./_components/ContextTab";
 import { PreviewTab } from "./_components/PreviewTab";
 import { VersionsTab } from "./_components/VersionsTab";
 import { SKILL_TABS } from "./constants";
@@ -43,9 +44,10 @@ export function SkillDetail({
         <Tabs tabs={tabs} value={tab} onChange={onTab} pad="0 24px" />
       </div>
       <div style={s.body}>
+        {tab === "context" && <ContextTab skill={skill} />}
         {tab === "preview" && <PreviewTab skill={skill} />}
         {tab === "versions" && <VersionsTab skill={skill} />}
-        {tab !== "preview" && tab !== "versions" && <SkillConfigForm skill={skill} />}
+        {tab !== "preview" && tab !== "versions" && tab !== "context" && <SkillConfigForm skill={skill} />}
       </div>
     </>
   );

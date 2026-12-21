@@ -34,7 +34,15 @@
       "memoryPulled": "Memory pulled",
       "specsRead": "Specs read",
       "items": "{count, plural, one {# item} other {# items}}",
-      "none": "none"
+      "none": "none",
+      "specTokens": "{count} tok",
+      "specStatus": {
+        "missing": "skipped: not found",
+        "unreadable": "skipped: unreadable",
+        "too_large": "skipped: too large",
+        "invalid_path": "skipped: invalid path",
+        "over_budget": "skipped: over budget"
+      }
     },
     "stat": {
       "duration": "DURATION",
@@ -50,7 +58,7 @@
       "memory": "Memory (dynamic)",
       "intent": "Stated intent — derived (dynamic)",
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
-      "specs": "Project context (dynamic)",
+      "specs": "Project context — attached specs (untrusted)",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
       "user": "User / diff (dynamic)",
       "copy": "Copy",

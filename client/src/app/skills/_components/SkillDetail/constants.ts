@@ -1,13 +1,14 @@
 import type { IconName } from "@devdigest/ui";
 
 export interface SkillTabDef {
-  key: "config" | "preview" | "versions";
+  key: "config" | "context" | "preview" | "versions";
   icon: IconName;
 }
 
 /** Skill detail tabs. Evals/Stats arrive with M6/M7 (eval + run analytics). */
 export const SKILL_TABS: readonly SkillTabDef[] = [
   { key: "config", icon: "Settings" },
+  { key: "context", icon: "FileText" },
   { key: "preview", icon: "Eye" },
   { key: "versions", icon: "History" },
 ];

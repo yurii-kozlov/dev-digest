@@ -52,7 +52,8 @@
     "tabs": {
       "config": "Config",
       "preview": "Preview",
-      "versions": "Versions"
+      "versions": "Versions",
+      "context": "Context"
     }
   },
   "config": {
@@ -131,5 +132,13 @@
     "save": "Save (disabled until vetted)",
     "saving": "Saving…",
     "savedToast": "Imported “{name}” — disabled until you enable it"
+  },
+  "context": {
+    "title": "Project context to use",
+    "inheritNote": "Any agent using this skill inherits these documents.",
+    "noRepo": "Select a repository to attach project documents.",
+    "loadError": "Could not load project documents.",
+    "serializesAs": "Serializes as",
+    "serializesEmpty": "No documents attached."
   }
 }

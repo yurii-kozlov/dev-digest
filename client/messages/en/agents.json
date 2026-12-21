@@ -48,7 +48,8 @@
       "skills": "Skills",
       "evals": "Evals",
       "stats": "Stats",
-      "ci": "CI"
+      "ci": "CI",
+      "context": "Context"
     }
   },
   "config": {
@@ -150,5 +151,45 @@
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
+  },
+  "context": {
+    "noRepo": "Select a repository to attach project documents.",
+    "loadError": "Could not load project documents.",
+    "attachedCount": "{attached} of {total} attached",
+    "filterPlaceholder": "Filter documents…",
+    "saveError": "Could not save the attached documents. Showing the last saved list.",
+    "truncated": "Showing the first 1,000 documents",
+    "empty": "No project documents found in {repo}.",
+    "noMatch": "No documents match the filter.",
+    "attachLabel": "Attach {path}",
+    "notFound": "Not found in {repo}",
+    "detach": "Detach",
+    "detachLabel": "Detach {path}",
+    "preview": "Preview",
+    "previewLabel": "Preview {path}",
+    "moveUp": "Move up {path}",
+    "moveDown": "Move down {path}",
+    "tokens": "{count} tokens",
+    "sizeUnknown": "Size unknown — list truncated",
+    "budgetUnknown": "Some attached sizes are unknown, so the total may exceed the project-context budget of {budget} tokens.",
+    "tooLarge": "Too large — will be skipped",
+    "saving": "Saving…",
+    "retry": "Retry",
+    "totalTokens": "≈ {tokens} tokens",
+    "overBudget": "The attached documents exceed the project-context budget of {budget} tokens. Documents past the budget are skipped in runs.",
+    "type": {
+      "specs": "Spec",
+      "docs": "Doc",
+      "insights": "Insights"
+    },
+    "usedBy": "{count, plural, one {Used by # agent} other {Used by # agents}}",
+    "attached": "Attached",
+    "previewError": "Could not load the document.",
+    "announceAttached": "Attached {path}. Attached documents total ≈ {tokens} tokens.",
+    "announceDetached": "Detached {path}. Attached documents total ≈ {tokens} tokens.",
+    "announceSaved": "Saved.",
+    "announceSavedChange": "{change} Saved.",
+    "announceDetachedSaved": "Detached {path}. Saved.",
+    "announceMoved": "Moved {path} to position {position} of {count}. Attached documents total ≈ {tokens} tokens."
   }
 }
