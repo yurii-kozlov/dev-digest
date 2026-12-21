@@ -1,8 +1,9 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { OnboardingState, OnboardingTour } from '@devdigest/shared';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
+import type { RepoRepository } from '../../repos/index.js';
 import type {
   OnboardingRepoRef,
   OnboardingStore,
@@ -19,14 +20,14 @@ const StoredJson = z.object({
 });
 
 export class OnboardingRepository implements OnboardingStore {
-  constructor(private db: Db) {}
+  constructor(
+    private db: Db,
+    private repos: Pick<RepoRepository, 'getById'>,
+  ) {}
 
   async findRepo(workspaceId: string, repoId: string): Promise<OnboardingRepoRef | undefined> {
-    const [row] = await this.db
-      .select({ id: t.repos.id, clonePath: t.repos.clonePath })
-      .from(t.repos)
-      .where(and(eq(t.repos.workspaceId, workspaceId), eq(t.repos.id, repoId)));
-    return row;
+    const repo = await this.repos.getById(workspaceId, repoId);
+    return repo && { id: repo.id, clonePath: repo.clonePath };
   }
 
   /** Callers check the repo's workspace with `findRepo` first. */

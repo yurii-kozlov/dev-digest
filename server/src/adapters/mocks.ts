@@ -35,6 +35,12 @@ import type {
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import type { DocFileSource, DocListing, DocReadResult } from './doc-files/index.js';
+import type {
+  ComposeManifest,
+  ManifestParser,
+  PackageJsonManifest,
+  PyprojectManifest,
+} from './manifests/index.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -377,5 +383,34 @@ export class FakeDocFiles implements DocFileSource {
   }
   async headSha(): Promise<string> {
     return this.head;
+  }
+}
+
+// ---------- Mock ManifestParser ----------
+export interface MockManifestOptions {
+  packageJson?: PackageJsonManifest | null;
+  pyproject?: PyprojectManifest | null;
+  makeTargets?: string[];
+  compose?: ComposeManifest | null;
+  envNames?: string[];
+}
+
+/** Returns the caller-supplied fixtures whatever the text is; empty by default. */
+export class MockManifestParser implements ManifestParser {
+  constructor(private opts: MockManifestOptions = {}) {}
+  parsePackageJson(_text: string): PackageJsonManifest | null {
+    return this.opts.packageJson ?? null;
+  }
+  parsePyproject(_text: string): PyprojectManifest | null {
+    return this.opts.pyproject ?? null;
+  }
+  parseMakeTargets(_text: string): string[] {
+    return this.opts.makeTargets ?? [];
+  }
+  parseCompose(_text: string): ComposeManifest | null {
+    return this.opts.compose ?? null;
+  }
+  parseEnvNames(_text: string): string[] {
+    return this.opts.envNames ?? [];
   }
 }

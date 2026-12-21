@@ -42,6 +42,7 @@ import { ProjectContextRepository } from '../modules/project-context/infrastruct
 import { type DocFileSource, FsDocFileSource } from '../adapters/doc-files/index.js';
 import { type ManifestParser, LibManifestParser } from '../adapters/manifests/index.js';
 import { OnboardingRepository } from '../modules/onboarding/infrastructure/onboarding.repository.js';
+import { RepoRepository } from '../modules/repos/index.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -103,6 +104,7 @@ export class Container {
   private _tokenizer?: Tokenizer;
   private _docFiles?: DocFileSource;
   private _manifests?: ManifestParser;
+  private _reposRepo?: RepoRepository;
   private _onboardingRepo?: OnboardingRepository;
   private _onboardingJobs?: JobRunner;
   private _projectContextRepo?: ProjectContextRepository;
@@ -212,8 +214,12 @@ export class Container {
     return this._manifests;
   }
 
+  get reposRepo(): RepoRepository {
+    return (this._reposRepo ??= new RepoRepository(this.db));
+  }
+
   get onboardingRepo(): OnboardingRepository {
-    return (this._onboardingRepo ??= new OnboardingRepository(this.db));
+    return (this._onboardingRepo ??= new OnboardingRepository(this.db, this.reposRepo));
   }
 
   /**
