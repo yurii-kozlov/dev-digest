@@ -36,6 +36,7 @@ import type {
   FileRankRow,
   IndexResult,
   IndexState,
+  OnboardingFacts,
   RefRow,
   RepoIntel,
   RepoMapResult,
@@ -54,6 +55,8 @@ import {
 } from './constants.js';
 import { runFullIndex, type IndexPayload } from './pipeline/full.js';
 import { runIncremental } from './pipeline/incremental.js';
+import { acquireRepoTurn, runIndexInTurn } from './index-queue.js';
+import { collectOnboardingFacts } from './pipeline/onboarding-scan.js';
 
 /**
  * GLOBALS allowlist — common JS/TS builtins + runtime that appear as bare
@@ -120,7 +123,9 @@ export class RepoIntelService implements RepoIntel {
    * jobs already have their own time budget and don't want a second queue.
    */
   async indexRepo(repoId: string): Promise<IndexResult> {
-    return runFullIndex(this.container, this.repo, { repoId });
+    return runIndexInTurn(repoId, 'index', () =>
+      runFullIndex(this.container, this.repo, { repoId }),
+    );
   }
 
   /**
@@ -129,18 +134,26 @@ export class RepoIntelService implements RepoIntel {
    * delegates to `runFullIndex` internally.
    */
   async refreshIndex(repoId: string): Promise<IndexResult> {
-    return runIncremental(this.container, this.repo, { repoId });
+    return runIndexInTurn(repoId, 'refresh', () =>
+      runIncremental(this.container, this.repo, { repoId }),
+    );
   }
 
   /**
    * Manual "re-analyze": advance the clone to `origin/<defaultBranch>` (so the
    * index reflects the latest code), then run an incremental refresh. The
    * incremental pass falls back to a full reindex internally when the diff base
-   * is unreachable or the indexer version moved, so this is always
+   * is unreachable, the indexer version moved or the current index is unusable
+   * (see `needsRebuild`), so this is always
    * correct — never a destructive re-clone. Degrades (never throws) when the
    * repo isn't cloned yet or the fetch fails.
    */
   async resyncRepo(repoId: string): Promise<IndexResult> {
+    // The git sync is inside the turn: it moves the working copy others read.
+    return runIndexInTurn(repoId, 'resync', () => this.syncAndReindex(repoId));
+  }
+
+  private async syncAndReindex(repoId: string): Promise<IndexResult> {
     const startedAt = Date.now();
     const repo = await this.repo.getRepoBasics(repoId);
     if (!repo || !repo.clonePath) {
@@ -158,7 +171,7 @@ export class RepoIntelService implements RepoIntel {
         reason: `sync_failed:${err instanceof Error ? err.message : String(err)}`,
       };
     }
-    return runIncremental(this.container, this.repo, { repoId });
+    return runIncremental(this.container, this.repo, { repoId }, { rebuildUnusable: true });
   }
 
   /**
@@ -699,6 +712,26 @@ export class RepoIntelService implements RepoIntel {
       paths.push(chain);
     }
     return paths;
+  }
+
+  async getOnboardingFacts(
+    repoId: string,
+    opts: { maxWaitMs: number },
+  ): Promise<OnboardingFacts | null> {
+    const repo = await this.repo.getRepoBasics(repoId);
+    if (!repo?.clonePath) return null;
+    // Inside the repo's queue, so no index run can change the rows meanwhile.
+    const release = await acquireRepoTurn(repoId, opts.maxWaitMs);
+    try {
+      return await collectOnboardingFacts(this.container, this.repo, {
+        repoId,
+        ref: { owner: repo.owner, name: repo.name },
+        clonePath: repo.clonePath,
+        useIndex: release !== null && this.container.config.repoIntelEnabled,
+      });
+    } finally {
+      release?.();
+    }
   }
 }
 
