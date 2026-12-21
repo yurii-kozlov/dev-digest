@@ -16,6 +16,7 @@ import {
   Settings,
   Repo,
   PrDetail,
+  SetContextDocsBody,
 } from '@devdigest/shared';
 
 /**
@@ -217,5 +218,29 @@ describe('platform DTOs', () => {
         commits: [],
       }),
     ).not.toThrow();
+  });
+});
+
+describe('project context contracts (M5)', () => {
+  it('NFR-9: a legacy trace without specs_detail / specs_tokens still parses', () => {
+    const trace = RunTrace.parse({
+      config: { agent: 'A', version: 'v1', model: 'gpt-4.1', pr: 1, source: 'local' },
+      stats: { duration_ms: 1, tokens_in: 1, tokens_out: 1, findings: 0, grounding: '0/0' },
+      prompt_assembly: { system: 's', user: 'u', specs: null },
+      tool_calls: [],
+      raw_output: '',
+      memory_pulled: [],
+      specs_read: [],
+      log: [],
+    });
+    expect(trace.prompt_assembly.specs_detail ?? null).toBeNull();
+    expect(trace.prompt_assembly.specs_tokens ?? null).toBeNull();
+  });
+
+  it('NFR-10: SetContextDocsBody accepts 50 unique paths and rejects 51 paths or a duplicate', () => {
+    const paths = (n: number) => Array.from({ length: n }, (_, i) => `specs/${i}.md`);
+    expect(SetContextDocsBody.safeParse({ paths: paths(50) }).success).toBe(true);
+    expect(SetContextDocsBody.safeParse({ paths: paths(51) }).success).toBe(false);
+    expect(SetContextDocsBody.safeParse({ paths: ['specs/a.md', 'specs/a.md'] }).success).toBe(false);
   });
 });

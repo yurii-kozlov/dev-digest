@@ -69,6 +69,22 @@ d('Testcontainers: pg + pgvector', () => {
     const ws = await pg.handle.db.select().from(t.workspaces);
     expect(ws.filter((w) => w.name === 'default')).toHaveLength(1);
   });
+
+  it('seed is idempotent for the demo project-context trace (M5, SPEC-02 AC-15 precondition)', async () => {
+    await seed(pg.handle.db);
+    await seed(pg.handle.db);
+    const runs = await pg.handle.db.select().from(t.agentRuns);
+    const seeded = runs.filter((r) => r.model === 'seed-trace');
+    expect(seeded).toHaveLength(1);
+    const traces = (await pg.handle.db.select().from(t.runTraces)).filter((r) => r.runId === seeded[0]!.id);
+    expect(traces).toHaveLength(1);
+    const trace = traces[0]!.trace as {
+      specs_read: string[];
+      prompt_assembly: { specs_detail: { status: string }[] };
+    };
+    expect(trace.specs_read).toEqual(['specs/public-api.md']);
+    expect(trace.prompt_assembly.specs_detail.map((x) => x.status)).toEqual(['included', 'missing']);
+  });
 });
 
 d('Testcontainers: DB-backed routes via app.inject', () => {

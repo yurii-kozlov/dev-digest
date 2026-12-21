@@ -28,6 +28,8 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
 
 export const DEFAULT_WORKSPACE_NAME = 'default';
 export const SYSTEM_USER_EMAIL = 'you@local';
+/** Model marker of the seeded demo run trace. */
+const SEED_TRACE_MODEL = 'seed-trace';
 
 export async function seed(db: Db): Promise<{ workspaceId: string; userId: string }> {
   // ---- workspace + user (no-auth defaults) ----
@@ -230,6 +232,69 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
     if (!existing) await db.insert(t.agents).values(a);
+  }
+
+  // ---- demo run trace with project context (M5; e2e flow 10 reads it) ----
+  // Idempotent: keyed by the PR + the `seed-trace` model marker.
+  const [general] = await db
+    .select()
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'General Reviewer')));
+  const [seededRun] = await db
+    .select()
+    .from(t.agentRuns)
+    .where(and(eq(t.agentRuns.prId, pr!.id), eq(t.agentRuns.model, SEED_TRACE_MODEL)));
+  if (general && !seededRun) {
+    const specsText = '[project-context:specs/public-api.md]\nPublic endpoints must be rate limited.';
+    const [run] = await db
+      .insert(t.agentRuns)
+      .values({
+        workspaceId,
+        agentId: general.id,
+        prId: pr!.id,
+        provider: DEFAULT_PROVIDER,
+        model: SEED_TRACE_MODEL,
+        durationMs: 1200,
+        tokensIn: 900,
+        tokensOut: 120,
+        status: 'done',
+        source: 'local',
+        findingsCount: 0,
+      })
+      .returning();
+    await db.insert(t.runTraces).values({
+      runId: run!.id,
+      trace: {
+        config: {
+          agent: general.name,
+          version: '1',
+          provider: DEFAULT_PROVIDER,
+          model: SEED_TRACE_MODEL,
+          pr: 482,
+          source: 'local',
+        },
+        stats: { duration_ms: 1200, tokens_in: 900, tokens_out: 120, findings: 0, grounding: '0/0' },
+        prompt_assembly: {
+          system: general.systemPrompt,
+          skills: null,
+          skills_detail: null,
+          skills_tokens: null,
+          memory: null,
+          specs: specsText,
+          specs_detail: [
+            { path: 'specs/public-api.md', type: 'specs', origin: 'agent', skill_name: null, tokens: 12, status: 'included' },
+            { path: 'docs/removed.md', type: 'docs', origin: 'agent', skill_name: null, tokens: 0, status: 'missing' },
+          ],
+          specs_tokens: 12,
+          user: '',
+        },
+        tool_calls: [],
+        raw_output: '',
+        memory_pulled: [],
+        specs_read: ['specs/public-api.md'],
+        log: [],
+      },
+    });
   }
 
   return { workspaceId, userId };

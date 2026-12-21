@@ -38,6 +38,8 @@ import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
+import { ProjectContextRepository } from '../modules/project-context/infrastructure/project-context.repository.js';
+import { type DocFileSource, FsDocFileSource } from '../adapters/doc-files/index.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -60,6 +62,8 @@ export interface ContainerOverrides {
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
+  /** Project-context doc reader (M5) — tests inject `FakeDocFiles`. */
+  docFiles?: DocFileSource;
 }
 
 export class Container {
@@ -93,6 +97,8 @@ export class Container {
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
+  private _docFiles?: DocFileSource;
+  private _projectContextRepo?: ProjectContextRepository;
   private _priceBook?: PriceBook;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
@@ -179,6 +185,17 @@ export class Container {
     if (this.overrides.depgraph) return this.overrides.depgraph;
     this._depgraph ??= new DepCruiseGraph();
     return this._depgraph;
+  }
+
+  get projectContextRepo(): ProjectContextRepository {
+    return (this._projectContextRepo ??= new ProjectContextRepository(this.db));
+  }
+
+  /** Read-only access to repo docs for project context (M5). */
+  get docFiles(): DocFileSource {
+    if (this.overrides.docFiles) return this.overrides.docFiles;
+    this._docFiles ??= new FsDocFileSource(this.git);
+    return this._docFiles;
   }
 
   /** Token counter (js-tiktoken) for the repo-map budget search. */

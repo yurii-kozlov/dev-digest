@@ -38,6 +38,7 @@
     "octokit": "^4.1.4",
     "openai": "^4.104.0",
     "p-queue": "^8.1.1",
+    "picomatch": "^4.0.4",
     "postgres": "^3.4.9",
     "simple-git": "^4.1.0",
     "zod": "^3.25.76"
@@ -46,6 +47,7 @@
     "@eslint/js": "^9.39.5",
     "@testcontainers/postgresql": "^10.28.0",
     "@types/node": "^22.20.5",
+    "@types/picomatch": "^4.0.3",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "globals": "^17.14.0",

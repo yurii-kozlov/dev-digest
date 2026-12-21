@@ -1,6 +1,7 @@
 import type { Container } from '../../platform/container.js';
 import { type Repo } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
+import { enqueueDocIndex } from '../project-context/index.js';
 import { RepoRepository } from './repository.js';
 import { parseRepoUrl, canonicalCloneUrl, isValidRepoRef, toRepoDto } from './helpers.js';
 import { CLONE_JOB_KIND, CLONE_DEPTH } from './constants.js';
@@ -76,6 +77,8 @@ export class RepoService {
         // already succeeded, so we don't fail the job for an index-followup
         // miss. The user can hit POST /repos/:id/reindex to retry.
       }
+      // M5 — index the project docs too (best-effort inside the facade).
+      await enqueueDocIndex(this.container, workspaceId, repoId);
     }
   }
 
@@ -135,6 +138,7 @@ export class RepoService {
     } catch {
       // No handler / transient enqueue failure — refresh button is best-effort.
     }
+    // The doc index is enqueued by the clone job once the working copy is updated.
     return { status: 'refreshing' };
   }
 
