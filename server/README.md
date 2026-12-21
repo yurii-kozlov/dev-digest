@@ -59,7 +59,8 @@ flowchart LR
 
 ## API map (starter)
 
-Each module owns its routes (`modules/<name>/routes.ts`). Grouped by domain:
+Each module owns its routes (`modules/<name>/routes.ts`; `project-context` keeps them in
+`http/routes.ts`). Grouped by domain:
 
 ```mermaid
 flowchart TB
@@ -73,6 +74,9 @@ flowchart TB
   end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id"]
+  end
+  subgraph Context["Project context"]
+    projectContext["project-context<br/>/repos/:id/context-docs · /context-folders<br/>/agents/:id/context-docs · /skills/:id/context-docs"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
@@ -97,6 +101,7 @@ flowchart TB
 | `EMBEDDINGS_ENABLED` | `false` | memory/RAG embeddings (OpenAI); off → **zero** OpenAI calls |
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
+| `PROJECT_CONTEXT_GLOBS` | `**/{specs,docs,insights}/**/*.md` | comma-separated globs of project documents; see [Project context](#project-context-m5) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
 | `DEVDIGEST_PROMPT_LOG` | `standard` | `prompt: assembled` log detail. `standard`: per section name, source, chars/lines/tokens + model + `correlationId`. `verbose`: adds sha256 fingerprints and previews of our own templates; honoured **only locally** (not `NODE_ENV=production`, API on loopback). Diff, PR text, specs and secrets are never logged. |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
@@ -132,6 +137,110 @@ What the reviewer actually sends to the model is assembled in
 - **Grounding is mandatory.** Every finding must cite a line that exists in the
   diff or it is dropped (`groundFindings`), and the score is recomputed from the
   surviving findings — the model's self-reported score is ignored.
+
+## Project context (M5)
+
+Markdown documents of a repo (specs, docs, insights) that a user browses and edits in the
+studio, attaches to agents and skills, and that each review run sends to the model. Module:
+`src/modules/project-context/`; contracts: `src/vendor/shared/contracts/project-context.ts`.
+Requirements: [attach and run](specs/M5-project-context.md) ·
+[catalog](specs/M5-project-context-catalog.md). Prompt rendering:
+[`docs/agent-prompts/README.md`](../docs/agent-prompts/README.md#project-context-section-m5).
+
+### Endpoints
+
+All are workspace-scoped: a repo, agent or skill of another workspace answers 404.
+
+| Method and path | Success | Does | Domain errors |
+|---|---|---|---|
+| `GET /repos/:id/context-docs` | 200 `ProjectDocList` | catalog: documents, folders, budget, index status | 409 `repo_not_cloned` |
+| `GET /repos/:id/context-docs/content?path=` | 200 `ProjectDocContent` | one document with text and `version` | 404 · 409 `repo_not_cloned` · 422 `invalid_doc_path`, `doc_too_large`, `invalid_doc_content` |
+| `PUT /repos/:id/context-docs/content` | 200 `ProjectDocContent` | save `{ path, content, base_version }` | 404 · 409 `doc_conflict`, `repo_not_cloned` · 422 `invalid_doc_path`, `doc_too_large`, `invalid_doc_content` |
+| `POST /repos/:id/context-docs` | 201 `ProjectDocContent` | create (or upload) `{ path, content }` | 409 `doc_exists`, `repo_not_cloned` · 422 `invalid_doc_path`, `doc_too_large`, `invalid_doc_content` |
+| `POST /repos/:id/context-folders` | 201 `{ path }` | create a folder under a search root | 409 `repo_not_cloned` · 422 `invalid_doc_path` |
+| `POST /repos/:id/context-docs/refresh` | 202 `ProjectDocList` | re-index in the background; while a run is in progress, returns its status | 409 `repo_not_cloned` |
+| `GET /agents/:id/context-docs` | 200 `ContextDocLink[]` | an agent's attached paths, in order | 404 |
+| `PUT /agents/:id/context-docs` | 200 `ContextDocLink[]` | replace the list with `{ paths }` | 404 · 422 `invalid_doc_path`, `validation_error` |
+| `GET /skills/:id/context-docs` | 200 `ContextDocLink[]` | a skill's attached paths, in order | 404 |
+| `PUT /skills/:id/context-docs` | 200 `ContextDocLink[]` | replace the list with `{ paths }` | 404 · 422 `invalid_doc_path`, `validation_error` |
+
+Schema failures (for example more than 50 paths or a duplicate path) are 422
+`validation_error`. The two document write routes accept bodies up to 2 MB (the global limit
+is 1 MB).
+
+- **Saving** is compare-and-swap: `base_version` must be the current `version` (sha256 of the
+  effective text), otherwise 409 `doc_conflict`. Saving identical text writes nothing.
+- **Attaching** stores paths and positions, never text. A path must be valid and match the
+  globs, but the file need not exist: a run reports it as `missing`.
+- **Coverage** is the share of a document's inline code spans found in the repo's
+  non-document files (the search skips files over 1 MB). It is `null` when the document has no
+  code spans, or when the search could not be performed.
+
+### Where documents come from
+
+- Text is read from the repo's **working copy**: the default branch, never a PR head. It is
+  checked out at clone time and advanced by `POST /repos/:id/resync`. `POST /repos/:id/refresh`
+  only fetches for an existing clone, so it does not change what a run reads.
+- Studio saves, uploads and folders are stored in the **database** as an overlay
+  (`project_docs_studio`, `project_doc_folders`). They are never written to the clone,
+  committed or pushed, so a repo resync keeps them.
+- A studio document wins over the repo file with the same path. `upstream_changed: true` means
+  the repo file changed in the working copy since the studio save.
+- Documents are re-indexed into chunks after a clone job (import or repo refresh), after a
+  save or create, and on `POST /repos/:id/context-docs/refresh`. A resync alone does not
+  re-index them. Review runs do not use the chunk index: they send full document text.
+
+### Globs
+
+`PROJECT_CONTEXT_GLOBS` is parsed once at boot (`src/platform/config.ts`). Commas separate
+globs, except commas inside `{…}`. Empty means the default. Dot-directories match; `.git/` and
+`node_modules/` paths are never documents. A glob with unbalanced braces or brackets, a leading
+`/` or a `..` segment stops the boot with an error that names it. Writes accept only `.md`
+paths.
+
+### Limits
+
+| Limit | Value |
+|---|---|
+| Size of one document | 256 KB |
+| Project-context tokens per run | 16,000 |
+| Attached paths per agent or skill | 50, no duplicates |
+| Documents in one listing | 1,000 (first by path, then `truncated: true`) |
+| Path length | 512 characters |
+
+A larger repo file is still listed, but its content is refused with `doc_too_large`.
+
+### What a run includes
+
+```mermaid
+flowchart LR
+  A["agent's paths<br/>(in order)"] --> M["merge, keep first<br/>occurrence of a path"]
+  S["paths of skills that<br/>reach the prompt"] --> M
+  M --> R{"studio document<br/>saved for path?"}
+  R -->|yes| T["studio text"]
+  R -->|no| W["working-copy file"]
+  T --> B{"fits in the<br/>16,000 budget?"}
+  W --> B
+  B -->|yes| P["## Project context<br/>specs_read"]
+  B -->|no| O["status over_budget"]
+  M -. "fails path rules" .-> X
+  W -. "cannot be read" .-> X["status missing · unreadable<br/>too_large · invalid_path"]
+```
+
+The budget is applied in prompt order: a document that does not fit is skipped, and a later,
+smaller one can still be included. A document that cannot be read never fails the run. The run
+log gets one line with the included count, their tokens and each skipped `path:status`.
+
+The trace of a completed run (`GET /runs/:id/trace`) records:
+
+| Field | Content |
+|---|---|
+| `specs_read` | included paths, in prompt order |
+| `prompt_assembly.specs` | the body of the `## Project context` section |
+| `prompt_assembly.specs_detail` | one entry per attached document: `path`, `type`, `origin` (`agent` / `skill`), `skill_name`, `tokens` (0 unless included), `status`; `null` when nothing is attached |
+| `prompt_assembly.specs_tokens` | tokens of the whole section body, wrappers and cite instruction included (so more than the sum of `specs_detail`); `null` when no document was included |
+
+A failed run's trace has an empty `specs_read` and no detail.
 
 ## Testing
 

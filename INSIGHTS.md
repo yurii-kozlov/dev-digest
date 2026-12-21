@@ -10,6 +10,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 ## What Doesn't Work
 <!-- Dead ends and antipatterns. Always state the alternative. The most valuable section. -->
 - 2026-12-18 · implementer/planner prompts said "load stack skills with Skill on demand" but `tools:` lacked `Skill` · a subagent `tools:` list is an allowlist, so an unlisted Skill tool is simply absent and only `skills:` preloads arrive — add `Skill` to `tools:` whenever a prompt relies on on-demand skills · `.claude/agents/implementer.md` frontmatter
+- 2026-12-21 · /implement M5 without --tests: plan-verifier said PASS (tests deferred) in round 3, then writing the tests surfaced 6 bugs and 10 spec gaps · deferred tests hide real defects —
+  pass --tests for features with concurrency, filesystem or a11y ACs, or run test-writer before the last verify round · `.claude/skills/implement/SKILL.md S3`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
@@ -34,6 +36,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-12-18 · spec-creator hardening · added spec-writing + ux-design-review skills, scope-guard hook (7 tests), AC priority/[verify] tags · hook not yet exercised in a live subagent run
 - 2026-12-18 · SDD agent workflow audit · fixed Skill/mcp/spec-owner inconsistencies, added verify-all.sh --quick (vitest related), reordered arch-review before test-writer, /code-review for bugs · token savings not yet measured on a real milestone
 - 2026-12-18 · /workflow-retro skill · transcript collector (tokens, cost, timeline, duplication, reviewer precision, model candidates, version hashes), ## Retro in all agents, /implement S7 writes history.jsonl · LLM analysis half not yet run on a real /implement
+- 2026-12-21 · M5 Project Context via /implement (5 specs, 18 steps, 5 verify rounds, tests written late) · all checks green on d309f39; *.it/e2e not run (no Docker) · debt: B-35/36/37, focus trap, timed tests, refresh-vs-resync doc staleness
 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->

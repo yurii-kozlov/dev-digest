@@ -10,6 +10,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 ## What Doesn't Work
 <!-- Dead ends and antipatterns. Always state the alternative. The most valuable section. -->
 - 2026-12-09 · Smart Diff Core-group square rendered grey in the browser · `var(--info)` is grey (#6b7280) and `--sugg` equals `--accent` — use `--accent` for a blue marker and `--accent-text` for a second blue; check styles.css values, names mislead · `client/src/vendor/ui/styles.css`
+- 2026-12-21 · attachment list save (queued optimistic TanStack mutation with `scope`) produced races in three review rounds (B-7, B-12, B-14/B-15) · refetches and failed edits poison the queued list —
+  for an ordered-list PUT use a non-optimistic save, disable the controls while `isPending`, and set the cache from the response · `client/src/lib/hooks/project-context.ts useSetContextDocs`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->

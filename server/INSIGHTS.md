@@ -18,11 +18,15 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-12-02 · batched PR upsert · one `INSERT … ON CONFLICT DO UPDATE` fails when the batch holds the same conflict key twice — dedupe by key before the insert (last wins) · `server/src/modules/pulls/repository.ts PullRepository.upsertFromGitHub`
 - 2026-12-04 · skills.it trace asserts failed only in the full suite (`reading skills of undefined`) · a terminal agent_runs status does not mean the trace is saved: run-executor sets status done BEFORE saveRunTrace —
   wait for the run_traces row too (waitForPrRuns now does) before reading /runs/:id/trace · `server/test/helpers/runs.ts waitForPrRuns`
+- 2026-12-21 · project-context indexer: three review rounds found runs overwriting each other (B-4, B-11, B-25) · a JobRunner timeout retries the job while the first handler still runs, so a DB "running" flag is not a lock —
+  give each run an in-memory token, re-check it before every write, and touch shared state only when the token is yours · `server/src/modules/project-context/application/indexer.ts DocIndexer.run`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
 - 2026-12-02 · read-model types for a pure domain builder · `domain.ts` may not import `ports.ts` (application ring, `domain-is-pure`), so declare the repository's raw read-model types in
   `domain.ts` and have `ports.ts` import them; ports may also be satisfied structurally by another module's repo (`AgentLookup` ← `container.agentsRepo`) · `server/src/modules/agent-stats/domain.ts AgentStatsRaw`
+- 2026-12-21 · doc-writer found project docs stay at the old commit after POST /repos/:id/refresh · `git.clone` on an existing clone only fetches; only `git.sync` (resync) moves the working copy —
+  anything that reads files from the clone must run after resync, not refresh · `server/src/adapters/git/simple-git.ts`, `server/src/modules/repo-intel/service.ts`
 
 ## Tool & Library Notes
 <!-- Quirks of our pinned dependencies, CLIs, and setup. -->
@@ -34,6 +38,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-12-02 · `.optional()` route body schema rejected a body-less POST with 422 · Fastify hands handlers body=null (not undefined) when no body is sent — make optional route bodies `.nullish()` and default with `req.body ?? {}` · `server/src/modules/reviews/routes.ts POST /pulls/:id/review`
 - 2026-12-04 · conventions extract returned config_error 500 on a workspace with only an OpenRouter key · system features default to their FEATURE_MODELS provider (conventions → openai/gpt-5.4) —
   set the feature model in Settings (e.g. openrouter deepseek/deepseek-v4-flash) before testing an LLM feature locally · `server/src/vendor/shared/contracts/platform.ts FEATURE_MODELS`
+- 2026-12-21 · one unreadable file made the doc list 500, and a partial list pruned the index · `rg --files` / `rg -o` exit 2 when some entries are unreadable but stdout still has the rest —
+  use err.stdout and return a `complete` flag so callers never prune from a partial (or empty exit-2) listing · `server/src/adapters/doc-files/index.ts FsDocFileSource.listFiles`
 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->
