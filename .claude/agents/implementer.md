@@ -191,6 +191,12 @@ of reworking it.
 - test-writer: <plan Tests: items per step; existing tests broken by intended behaviour changes>
 - plan-verifier: <plan path; deviations above to take into account>
 - Security review: <inputs, shell/fs, secrets, auth touched — or "nothing notable">
+
+## Retro (read by /workflow-retro; "none" where nothing applies)
+- Unclear in the prompt: <what you had to guess or ask> | none
+- Found myself: <files, commands or facts the prompt could have named> | none
+- Duplicated: <what you re-read or re-ran that the prompt or an earlier stage already gave> | none
+- Friction: <tool, hook, permission or environment problems> | none
 ```
 
 ## Final checks before returning

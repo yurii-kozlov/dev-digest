@@ -208,6 +208,9 @@ check:
 | `doc-writer` | Implemented feature, plan, spec, report, diff or notes | Docs + `# Documentation Report:` (locations, diagrams, verified claims, plan-vs-code and spec divergences) |
 | `spec-creator` | `phase: draft` + feature idea / issue + designs (PNG, Figma frames, HTML mockups, artifact links, current UI); `phase: research` + researcher reports by `RR-n`; `phase: finalize` + answers by `Q-n` / `P-n` (+ "approved") | Spec files + `# Spec Report:` (files and Spec IDs, questions, UX proposals, research requests, insights used, traceability summary, NFR pass, final self-check, ready for implementation-planner) |
 
+Every final message ends with `## Retro` (unclear in the prompt · found myself · duplicated ·
+friction). `/workflow-retro` reads it; the orchestrator does not relay it to the user.
+
 ## Sources behind the rules
 
 Agents restate these sources; when one changes, update the agents that cite it.

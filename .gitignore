@@ -30,3 +30,6 @@ test-results/
 
 # /implement workflow state (per plan: stage, rounds, findings, tree snapshots)
 .devdigest/implement/
+
+# /workflow-retro reports and metrics (built from local session transcripts)
+.devdigest/retros/

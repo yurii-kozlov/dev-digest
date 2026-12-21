@@ -4,7 +4,7 @@ description: "Executes an approved Development Plan (made beforehand with the im
 disable-model-invocation: true
 argument-hint: "<.claude/plans/<slug>.md> [--resume <slug>] [--from <stage>] [--tests] [--it] [--design <path|url> ...] [notes for the implementer]"
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   updated: "2026-12-18"
 ---
 
@@ -54,29 +54,39 @@ Create it in S0, rewrite it after every stage and round.
 ```json
 {
   "slug": "M5-blast-radius", "stage": "arch-review", "plan": ".claude/plans/M5-blast-radius.md",
+  "started": "2026-12-18T10:00:00+02:00", "sessions": ["<session id>"],
   "specs": ["server/specs/M5-blast-radius.md"], "tests": false, "notes": "…",
   "groups": [{"id": "G1", "steps": "S1–S2", "status": "done"}],
   "trees": {"implemented": "<hash>", "arch-r1": "<hash>"},
   "rounds": {"arch": 1, "verify": 0},
   "findings": [{"id": "AR-1-3", "key": "route-imports-db@server/src/modules/x/routes.ts",
-                "severity": "major", "status": "open|fixed|deferred|accepted", "round": 1}],
+                "source": "architecture-reviewer|code-review|security-review|plan-verifier|test-writer|checks",
+                "severity": "major", "status": "open|fixed|deferred|accepted|dropped", "round": 1,
+                "downgraded": false}],
   "deferred": ["AR-1-5 minor: naming in X"], "deviations": [], "log": ["G: user accepted AR-2-1 as debt"]
 }
 ```
+
+Every item a reviewer or check raises goes into `findings`, also the ones triage throws
+out (`dropped`) or lowers (`downgraded: true`): `/workflow-retro` computes reviewer
+precision from them.
 
 Snapshots: `./scripts/verify-all.sh --tree`. A round's fix diff:
 `git diff --stat <tree before> <tree after>` (both include untracked files).
 
 ## S0 — Intake
 
-1. `--resume` → read the state file and the plan, jump to `state.stage` (or `--from`).
+1. `--resume` → read the state file and the plan, append this chat's session id
+   (`python3 .claude/skills/workflow-retro/scripts/collect.py --current-session`) to
+   `state.sessions` if new, jump to `state.stage` (or `--from`).
 2. Otherwise read the plan's header, groups (Execution section) and "Requirements:" line.
    - No groups in the plan → one group per 2–4 consecutive steps of the same package.
    - Mode `single-agent` in the plan → still run it here with one implementer group per
      package (the plan's steps already include their tests; with no `--tests` they stay deferred).
    - Spec cited and its header is not `Status: approved` → **G**: A) continue anyway ·
      B) stop (approve the spec first).
-3. Write the state file.
+3. Write the state file, with `started` = now (ISO, `date -Iseconds`) and `sessions` =
+   [the `--current-session` id].
 
 ## S1 — Implement
 
@@ -94,8 +104,9 @@ Round `r`:
 1. `architecture-reviewer`: round 1 with the S2 prompt; round ≥ 2 with the re-check
    prompt (only the open findings + the fix diff of the last round).
 2. **Triage**, giving each finding an ID `AR-<r>-<n>` and a key `<rule>@<file>`:
-   - Open every **critical** at its `file:line` and confirm it (≤ 2 reads). Not real → drop;
-     real but not critical by `pr-self-review/references/severity-rubric.md` → major.
+   - Open every **critical** at its `file:line` and confirm it (≤ 2 reads). Not real → status
+     `dropped`; real but not critical by `pr-self-review/references/severity-rubric.md` → major,
+     `downgraded: true`.
    - **critical / major** → the fix list.
    - **minor** → round 1 only: one `AskUserQuestion` (multiSelect) "which minors to fix
      now"; the rest → `deferred` (final summary, never re-raised).
@@ -136,6 +147,7 @@ Round `r`:
    - plan-verifier `Gaps to fix` for code → implementer; test gaps → deferred (or
      test-writer with `--tests`);
    - code-review / security-review findings → confirm each in ≤ 2 reads; real → bug `B-n`;
+     record every item in `findings` with its `source` (not real → `dropped`);
    - bugs `B-n` from S3/S4.
 3. Nothing left and the verdict is `PASS` or `PASS (tests deferred)` → S6.
 4. Fix: with `--tests`, test-writer first writes a failing regression test per bug, then
@@ -159,12 +171,21 @@ divergences" → **G**: A) I update the spec with spec-creator later (noted) · 
      `specs/README.md` index row (the only spec edit you make);
    - `PASS (tests deferred)` → leave the spec `approved`; the summary says tests are owed.
 2. `engineering-insights` wrap-up with the agents' "Insight candidates".
-3. Summary to the user, short:
+3. Run metrics (script only, no analysis):
+   ```bash
+   python3 .claude/skills/workflow-retro/scripts/collect.py <state.sessions> --since <state.started> \
+     --state .devdigest/implement/<slug>/state.json --slug <slug> \
+     --history .devdigest/retros/history.jsonl --out .devdigest/retros/$(date +%F)-<slug>/metrics.json
+   ```
+   For the summary: agents, API-equivalent cost, tool errors, reviewer precision,
+   and "full retro: `/workflow-retro --slug <slug>`". The script failing never blocks the close.
+4. Summary to the user, short:
    - groups done, rounds used (arch r/3, verify r/3), checks result (tree hash);
    - verdict; deferred tests (count of `Tests:` items / ACs), deferred minors, accepted
      debt, deviations, `not verifiable` items;
+   - the metrics line from step 3;
    - next step: **the user runs `/pr-self-review`** (you cannot start it), then commits.
-4. `state.stage = "done"`.
+5. `state.stage = "done"`.
 
 ## Token rules
 

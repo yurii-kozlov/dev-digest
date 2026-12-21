@@ -121,6 +121,12 @@ preloaded skills' checklists. Read companion files
 
 ## Outside scope
 - <one-line pointers for security/other reviewers> — or "nothing"
+
+## Retro (read by /workflow-retro; "none" where nothing applies)
+- Unclear in the prompt: <what you had to guess or ask> | none
+- Found myself: <files, commands or facts the prompt could have named> | none
+- Duplicated: <what you re-read or re-ran that the prompt or an earlier stage already gave> | none
+- Friction: <tool, hook, permission or environment problems> | none
 ```
 
 ## Final checks before returning

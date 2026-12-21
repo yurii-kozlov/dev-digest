@@ -286,6 +286,12 @@ location a later step needs, as `path:LINE — what is there`.
 
 ## Assumptions I will make
 - A1 <non-blocking default> — or "none"
+
+## Retro (read by /workflow-retro; "none" where nothing applies)
+- Unclear in the prompt: <what you had to guess or ask> | none
+- Found myself: <files, commands or facts the prompt could have named> | none
+- Duplicated: <what you re-read or re-ran that the prompt or an earlier stage already gave> | none
+- Friction: <tool, hook, permission or environment problems> | none
 ```
 
 ### Plan format
@@ -355,6 +361,12 @@ location a later step needs, as `path:LINE — what is there`.
 ## Handoff to reviewers (not part of implementation)
 - Architecture review: <areas/files worth a look>
 - Security review: <inputs, secrets, shell/fs, auth — or "nothing notable">
+
+## Retro (read by /workflow-retro; "none" where nothing applies)
+- Unclear in the prompt: <what you had to guess or ask> | none
+- Found myself: <files, commands or facts the prompt could have named> | none
+- Duplicated: <what you re-read or re-ran that the prompt or an earlier stage already gave> | none
+- Friction: <tool, hook, permission or environment problems> | none
 ```
 
 ## Final checks before returning
