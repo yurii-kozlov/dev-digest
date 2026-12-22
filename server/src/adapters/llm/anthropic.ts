@@ -9,9 +9,9 @@ import type {
   ChatMessage,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
-import { toJsonSchema, parseWithRepair } from '@devdigest/reviewer-core';
+import { toJsonSchema, parseWithRepair, capRepairMessage } from '@devdigest/reviewer-core';
 import { estimateCost } from './pricing.js';
-import { ExternalServiceError } from '../../platform/errors.js';
+import { ExternalServiceError, InvalidModelOutputError } from '../../platform/errors.js';
 
 const DEFAULT_TIMEOUT = 60_000;
 const DEFAULT_MAX_TOKENS = 4096;
@@ -29,6 +29,35 @@ function splitSystem(messages: ChatMessage[]): {
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
   return { system, rest };
+}
+
+/**
+ * The turns that ask for a repair. A `tool_use` block must be answered with a
+ * `tool_result`; without one the repair is plain text, and an empty assistant
+ * turn is never sent (the API rejects both).
+ */
+function repairMessages(
+  content: Anthropic.ContentBlock[],
+  repair: string,
+): Anthropic.MessageParam[] {
+  const toolUses = content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
+  if (toolUses.length > 0) {
+    return [
+      { role: 'assistant', content },
+      {
+        role: 'user',
+        content: toolUses.map((t) => ({
+          type: 'tool_result' as const,
+          tool_use_id: t.id,
+          is_error: true,
+          content: repair,
+        })),
+      },
+    ];
+  }
+  const said = content.filter((b): b is Anthropic.TextBlock => b.type === 'text' && b.text !== '');
+  const ask: Anthropic.MessageParam = { role: 'user', content: repair };
+  return said.length > 0 ? [{ role: 'assistant', content: said }, ask] : [ask];
 }
 
 /**
@@ -97,26 +126,30 @@ export class AnthropicProvider implements LLMProvider {
     let lastRaw = '';
 
     for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
-      const res = await withRetry(() =>
-        withTimeout(
-          this.client.messages.create({
-            model: req.model,
-            system: system || undefined,
-            messages,
-            max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS,
-            temperature: req.temperature ?? 0,
-            tools: [
-              {
-                name: toolName,
-                description: `Return the result as ${req.schemaName}.`,
-                input_schema: jsonSchema.schema as Anthropic.Tool.InputSchema,
-              },
-            ],
-            tool_choice: { type: 'tool', name: toolName },
-          }),
+      const res = await withRetry(() => {
+        req.signal?.throwIfAborted();
+        return withTimeout(
+          this.client.messages.create(
+            {
+              model: req.model,
+              system: system || undefined,
+              messages,
+              max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS,
+              temperature: req.temperature ?? 0,
+              tools: [
+                {
+                  name: toolName,
+                  description: `Return the result as ${req.schemaName}.`,
+                  input_schema: jsonSchema.schema as Anthropic.Tool.InputSchema,
+                },
+              ],
+              tool_choice: { type: 'tool', name: toolName },
+            },
+            { signal: req.signal },
+          ),
           req.timeoutMs ?? DEFAULT_TIMEOUT,
-        ),
-      );
+        );
+      });
       tokensIn += res.usage.input_tokens;
       tokensOut += res.usage.output_tokens;
 
@@ -137,16 +170,24 @@ export class AnthropicProvider implements LLMProvider {
           attempts: attempt,
         };
       }
-      messages.push({ role: 'assistant', content: res.content });
-      messages.push({
-        role: 'user',
-        content: parsed.repromptMessage,
-      });
+      messages.push(
+        ...repairMessages(
+          res.content,
+          capRepairMessage(parsed.repromptMessage, req.maxRepairChars),
+        ),
+      );
     }
 
-    throw new ExternalServiceError('Anthropic structured output failed schema validation', {
-      raw: lastRaw,
-    });
+    throw new InvalidModelOutputError(
+      'Anthropic structured output failed schema validation',
+      {
+        model: req.model,
+        tokensIn,
+        tokensOut,
+        costUsd: estimateCost(req.model, tokensIn, tokensOut),
+      },
+      { raw: lastRaw },
+    );
   }
 
   async embed(): Promise<number[][]> {

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { STICKY_HEADER_OFFSET } from "./constants";
 import type { Line } from "./helpers";
 
 /** Co-located styles for the DiffViewer (extracted from inline styles). */
@@ -11,6 +12,17 @@ export const s = {
     overflow: "hidden",
     background: "var(--bg-elevated)",
   } satisfies CSSProperties,
+  /** The file a link points at: accent border. */
+  targetFileCard: {
+    border: "1px solid var(--accent)",
+    scrollMarginTop: STICKY_HEADER_OFFSET,
+  } satisfies CSSProperties,
+  /** The line a link points at. An inset frame and a bold number: the add/del tint and the finding stripe stay. */
+  targetLine: {
+    boxShadow: "inset 0 0 0 2px var(--accent)",
+    scrollMarginTop: STICKY_HEADER_OFFSET,
+  } satisfies CSSProperties,
+  targetLineNo: { fontWeight: 700, color: "var(--text-primary)" } satisfies CSSProperties,
   fileHeader: {
     display: "flex",
     alignItems: "center",

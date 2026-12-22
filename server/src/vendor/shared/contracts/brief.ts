@@ -143,10 +143,67 @@ export const SmartDiff = z.object({
 export type SmartDiff = z.infer<typeof SmartDiff>;
 
 // ---- Composed PR Brief (pr_brief.json) ----
+export const ReviewFocusItem = z.object({
+  /** Repo-relative path. */
+  file: z.string(),
+  /** Line number on the new side of the diff. */
+  line: z.number().int().min(1),
+  reason: z.string(),
+});
+export type ReviewFocusItem = z.infer<typeof ReviewFocusItem>;
+
 export const PrBrief = z.object({
-  intent: Intent,
-  blast: BlastRadius,
+  /** The intent the brief was based on; null when missing. */
+  intent: Intent.nullable(),
+  /** The blast radius the brief was based on; null when missing. */
+  blast: BlastRadius.nullable(),
+  summary: z.string(),
   risks: Risks,
-  history: PrHistory,
+  review_focus: z.array(ReviewFocusItem),
+  history: PrHistory.nullable(),
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+/** One fact behind a brief and how complete it was. */
+export const BriefInput = z.object({
+  input: z.enum(['description', 'linked_issue', 'intent', 'blast_radius', 'diff_stats', 'specs']),
+  status: z.enum(['included', 'partial', 'missing']),
+  reason: z
+    .enum([
+      'not_generated',
+      'outdated',
+      'index_incomplete',
+      'none_attached',
+      'over_budget',
+      'empty',
+      'unreadable',
+    ])
+    .nullable(),
+  /** Documents or issue used. */
+  refs: z.array(z.string()),
+  /** Documents or issue left out. */
+  omitted_refs: z.array(z.string()),
+});
+export type BriefInput = z.infer<typeof BriefInput>;
+
+export const PrBriefRecord = PrBrief.extend({
+  pr_id: z.string(),
+  /** The PR's head commit when the facts were collected. */
+  head_sha: z.string(),
+  generated_at: z.string(), // ISO 8601
+  /** True when `head_sha` differs from the PR's current head commit. */
+  stale: z.boolean(),
+  inputs: z.array(BriefInput),
+  provider: z.string(),
+  model: z.string(),
+  tokens_in: z.number().int(),
+  tokens_out: z.number().int(),
+  cost_usd: z.number().nullable(),
+});
+export type PrBriefRecord = z.infer<typeof PrBriefRecord>;
+
+/** `GET /pulls/:id/brief`: the stored brief, or null when none was generated. */
+export const PrBriefResponse = z.object({
+  brief: PrBriefRecord.nullable(),
+});
+export type PrBriefResponse = z.infer<typeof PrBriefResponse>;

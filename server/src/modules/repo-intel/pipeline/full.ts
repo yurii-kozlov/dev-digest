@@ -262,6 +262,7 @@ export async function runFullIndex(
     factsWritten: factsBuf.length,
     hotnessAvailable: false, // Option B — rank = pagerank only
     ...(graphFailed ? { graphFailed } : {}),
+    ...(!softBudgetReached && !graphFailed ? { graphBuilt: true } : {}),
     softBudgetReached,
     parseDegraded,
     durationMs: Date.now() - startedAt,

@@ -1,13 +1,19 @@
-import type { GitHubClient, PrMeta } from '@devdigest/shared';
+import type { GitHubClient, PrDetail, PrMeta } from '@devdigest/shared';
 import { NotFoundError } from '../../platform/errors.js';
-import type { PullRepoRef, PullStore, SyncLogger } from './ports.js';
+import type { PullLookup, PullRepoRef, PullStore, StoredPull, SyncLogger } from './ports.js';
 import { DIFF_STATS_BACKFILL_LIMIT } from './constants.js';
 
+/** A PR detail and whether GitHub or the local store supplied it. */
+export interface RefreshedPrDetail {
+  detail: PrDetail;
+  source: 'github' | 'stored';
+}
+
 /**
- * PR sync use cases: import the PR list from GitHub into the local store.
- * Shared by `GET /repos/:id/pulls` (tolerant, local-first) and
- * `POST /repos/:id/poll` (explicit, errors surface). No review is ever triggered
- * here: reviews are manual.
+ * PR sync use cases: import the PR list and single PR details from GitHub into
+ * the local store. The list sync is shared by `GET /repos/:id/pulls` (tolerant,
+ * local-first) and `POST /repos/:id/poll` (explicit, errors surface). No review
+ * is ever triggered here: reviews are manual.
  */
 export class PullSyncService {
   private readonly pulls: PullStore;
@@ -30,6 +36,50 @@ export class PullSyncService {
     const pr = await this.pulls.findByNumber(workspaceId, repo.id, number);
     if (!pr) throw new NotFoundError('Pull request not found');
     return pr;
+  }
+
+  /** A PR's repo and head commit by id (DB only); undefined outside the workspace. */
+  async findPull(workspaceId: string, prId: string): Promise<PullLookup | undefined> {
+    return this.pulls.findLookup(workspaceId, prId);
+  }
+
+  /** The persisted PR detail (DB only, no GitHub call). */
+  async storedDetail(workspaceId: string, prId: string): Promise<PrDetail> {
+    return (await this.requireStored(workspaceId, prId)).detail;
+  }
+
+  /**
+   * Local-first detail refresh: fetch the PR from GitHub and save it. A missing
+   * token, a GitHub error or a failed save serves the persisted detail instead,
+   * so seeded or previously imported PRs stay viewable offline.
+   */
+  async refreshDetail(workspaceId: string, prId: string, log: SyncLogger): Promise<RefreshedPrDetail> {
+    const { repo, detail: stored } = await this.requireStored(workspaceId, prId);
+
+    let fresh: PrDetail;
+    try {
+      const gh = await this.github();
+      fresh = await gh.getPullRequest({ owner: repo.owner, name: repo.name }, stored.number);
+    } catch (err) {
+      log.warn({ err }, 'GitHub PR detail refresh skipped (no token / offline); serving persisted detail');
+      return { detail: stored, source: 'stored' };
+    }
+
+    try {
+      await this.pulls.saveDetail(prId, fresh);
+    } catch (err) {
+      // Never log the error itself: a failed query carries patch and body text.
+      const error = err instanceof Error ? err.name : typeof err;
+      log.warn({ error, number: stored.number }, 'PR detail save failed; serving persisted detail');
+      return { detail: stored, source: 'stored' };
+    }
+    return { detail: { ...fresh, id: prId }, source: 'github' };
+  }
+
+  private async requireStored(workspaceId: string, prId: string): Promise<StoredPull> {
+    const stored = await this.pulls.findDetail(workspaceId, prId);
+    if (!stored) throw new NotFoundError('Pull request not found');
+    return stored;
   }
 
   /**

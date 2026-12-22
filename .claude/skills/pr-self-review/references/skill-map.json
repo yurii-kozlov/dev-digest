@@ -21,7 +21,10 @@
   "excludedSkills": {
     "pr-self-review": "this skill",
     "engineering-insights": "writes INSIGHTS.md, does not review code",
-    "mermaid-diagram": "diagram authoring, not review"
+    "mermaid-diagram": "diagram authoring, not review",
+    "implement": "orchestrates the agent workflow, does not review code",
+    "spec-writing": "spec authoring (spec-creator), not code review",
+    "ux-design-review": "design review before a spec, not code review"
   },
   "routes": [
     {

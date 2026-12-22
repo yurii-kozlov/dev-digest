@@ -1,0 +1,43 @@
+{
+ "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+ "checked": "2026-12-22",
+ "unit": "USD per million tokens, Claude API (first-party), global routing, standard speed",
+ "notes": [
+  "Update this file from the source page; never from memory. Keys match model ids by longest prefix.",
+  "inference_geo 'us' adds 1.1x to every category (Claude 4.6 and later).",
+  "Haiku 5.5 is priced by prompt length per request (input + cache read + cache write > 100k → long tier).",
+  "Fast mode, Batch API, web search ($10 / 1k searches) and cloud-platform prices are not modelled.",
+  "On a Claude subscription this is the API-equivalent cost, not what you are billed."
+ ],
+ "us_geo_multiplier": 1.1,
+ "models": {
+  "claude-fable-5-2":  {"input": 8,  "cache_write_5m": 10,    "cache_write_1h": 16,  "cache_read": 0.20, "output": 40},
+  "claude-mythos-5-2": {"input": 8,  "cache_write_5m": 10,    "cache_write_1h": 16,  "cache_read": 0.20, "output": 40},
+  "claude-fable-5-1":  {"input": 10, "cache_write_5m": 12.50, "cache_write_1h": 20,  "cache_read": 0.25, "output": 50},
+  "claude-mythos-5-1": {"input": 10, "cache_write_5m": 12.50, "cache_write_1h": 20,  "cache_read": 0.25, "output": 50},
+  "claude-fable-5":    {"input": 10, "cache_write_5m": 12.50, "cache_write_1h": 20,  "cache_read": 1,    "output": 50},
+  "claude-mythos-5":   {"input": 10, "cache_write_5m": 12.50, "cache_write_1h": 20,  "cache_read": 1,    "output": 50},
+  "claude-opus-5-6":   {"input": 4,  "cache_write_5m": 5,     "cache_write_1h": 8,   "cache_read": 0.20, "output": 20},
+  "claude-opus-5-5":   {"input": 4,  "cache_write_5m": 5,     "cache_write_1h": 8,   "cache_read": 0.20, "output": 20},
+  "claude-opus-5":     {"input": 5,  "cache_write_5m": 6.25,  "cache_write_1h": 10,  "cache_read": 0.50, "output": 25},
+  "claude-opus-4-8":   {"input": 5,  "cache_write_5m": 6.25,  "cache_write_1h": 10,  "cache_read": 0.50, "output": 25},
+  "claude-opus-4-7":   {"input": 5,  "cache_write_5m": 6.25,  "cache_write_1h": 10,  "cache_read": 0.50, "output": 25},
+  "claude-opus-4-6":   {"input": 5,  "cache_write_5m": 6.25,  "cache_write_1h": 10,  "cache_read": 0.50, "output": 25},
+  "claude-opus-4-5":   {"input": 5,  "cache_write_5m": 6.25,  "cache_write_1h": 10,  "cache_read": 0.50, "output": 25},
+  "claude-sonnet-5-6": {"input": 2,  "cache_write_5m": 2.50,  "cache_write_1h": 4,   "cache_read": 0.10, "output": 10},
+  "claude-sonnet-5-5": {"input": 2,  "cache_write_5m": 2.50,  "cache_write_1h": 4,   "cache_read": 0.10, "output": 10},
+  "claude-sonnet-5":   {"input": 2,  "cache_write_5m": 2.50,  "cache_write_1h": 4,   "cache_read": 0.20, "output": 10},
+  "claude-sonnet-4-6": {"input": 3,  "cache_write_5m": 3.75,  "cache_write_1h": 6,   "cache_read": 0.30, "output": 15},
+  "claude-sonnet-4-5": {"input": 3,  "cache_write_5m": 3.75,  "cache_write_1h": 6,   "cache_read": 0.30, "output": 15},
+  "claude-haiku-5-5":  {"input": 0.10, "cache_write_5m": 0.125, "cache_write_1h": 0.20, "cache_read": 0.01, "output": 0.50,
+                        "long_prompt_over": 100000,
+                        "long": {"input": 0.50, "cache_write_5m": 0.625, "cache_write_1h": 1, "cache_read": 0.05, "output": 2.50}},
+  "claude-haiku-4-5":  {"input": 1,  "cache_write_5m": 1.25,  "cache_write_1h": 2,   "cache_read": 0.10, "output": 5}
+ },
+ "downgrade": {
+  "claude-fable": "claude-opus-5-5",
+  "claude-mythos": "claude-opus-5-5",
+  "claude-opus": "claude-sonnet-5-5",
+  "claude-sonnet": "claude-haiku-5-5"
+ }
+}

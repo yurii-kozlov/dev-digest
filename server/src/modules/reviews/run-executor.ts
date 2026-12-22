@@ -15,6 +15,7 @@ import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './reposit
 import { REVIEW_STRATEGY } from './constants.js';
 import { skillTokenStats, taskLine } from './helpers.js';
 import { loadAgentSkillBlocks } from '../skills/index.js';
+import { resolveRunProjectContext } from '../project-context/index.js';
 import { loadDiff } from './diff-loader.js';
 import { createIntentService, toIntentContext } from '../intent/index.js';
 
@@ -241,6 +242,16 @@ export class ReviewRunExecutor {
           : 'skills: none enabled for this agent',
       );
 
+      // M5 — project docs attached to the agent and its skills: default-branch
+      // working copy + studio overlay, never the PR head. Never fails the run.
+      const projectCtx = await resolveRunProjectContext(this.container, {
+        workspaceId,
+        repoId: pull.repoId,
+        agentId: agent.id,
+        skills: skillBlocks,
+      });
+      if (projectCtx.detail.length > 0) runLog.info(projectCtx.logLine);
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -269,6 +280,7 @@ export class ReviewRunExecutor {
               skills: skillBlocks.map(({ name, description, body }) => ({ name, description, body })),
             }
           : {}),
+        ...(projectCtx.docs.length > 0 ? { projectContext: projectCtx.docs } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
@@ -365,6 +377,11 @@ export class ReviewRunExecutor {
           ...skillTokenStats(skillBlocks, outcome.assembly.skills, (text) =>
             this.container.tokenizer.count(text),
           ),
+          specs_detail: projectCtx.detail.length > 0 ? projectCtx.detail : null,
+          specs_tokens:
+            projectCtx.docs.length > 0 && outcome.assembly.specs
+              ? this.container.tokenizer.count(outcome.assembly.specs)
+              : null,
         },
         tool_calls: outcome.chunks.map((c) => ({
           tool: 'review_file',
@@ -374,7 +391,7 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: projectCtx.specsRead,
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),

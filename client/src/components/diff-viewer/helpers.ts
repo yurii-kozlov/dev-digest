@@ -22,6 +22,9 @@ export function parsePatch(patch: string | null | undefined): Line[] {
         newNo = parseInt(m[2]!, 10);
       }
       out.push({ kind: "hunk", text: raw });
+    } else if (raw.startsWith("\\")) {
+      // "\ No newline at end of file" describes the line above; it is not a line of either file.
+      out.push({ kind: "ctx", text: raw });
     } else if (raw.startsWith("+")) {
       out.push({ kind: "add", text: raw.slice(1), newNo });
       newNo++;

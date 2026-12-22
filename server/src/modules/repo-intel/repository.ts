@@ -18,6 +18,7 @@ import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import { clampIndexedName } from '../../db/schema/context.js';
 import type { DegradedReason, FileRankRow, IndexState, IndexStatus } from './types.js';
+import { graphState } from './domain/graph-state.js';
 
 /** Chunk size for batched inserts — same value blast already uses. */
 const INSERT_CHUNK_SIZE = 500;
@@ -226,6 +227,7 @@ export class RepoIntelRepository {
         lastIndexedSha: row.lastIndexedSha,
         indexerVersion: row.indexerVersion,
         updatedAt: row.updatedAt,
+        graph: graphState(row.status as IndexStatus, stats),
         degraded: isDegraded ? true : undefined,
         degradedReason: isDegraded
           ? ((stats.degradedReason as DegradedReason | undefined) ?? 'index_failed')
@@ -456,6 +458,36 @@ export class RepoIntelRepository {
       .where(eq(t.fileRank.repoId, repoId))
       .orderBy(desc(t.fileRank.rank))
       .limit(limit);
+  }
+
+  /** Every ranked path, rank DESC then path, so equal ranks keep one order. */
+  async getRankedFiles(repoId: string): Promise<Array<{ path: string; rank: number }>> {
+    return this.db
+      .select({ path: t.fileRank.filePath, rank: t.fileRank.rank })
+      .from(t.fileRank)
+      .where(eq(t.fileRank.repoId, repoId))
+      .orderBy(desc(t.fileRank.rank), asc(t.fileRank.filePath));
+  }
+
+  /** Signatures of exported symbols in the given files, in a stable order. */
+  async getExportedSignatures(
+    repoId: string,
+    paths: string[],
+  ): Promise<Array<{ path: string; signature: string }>> {
+    if (paths.length === 0) return [];
+    const rows = await this.db
+      .select({ path: t.symbols.path, signature: t.symbols.signature })
+      .from(t.symbols)
+      .where(
+        and(
+          eq(t.symbols.repoId, repoId),
+          inArray(t.symbols.path, paths),
+          eq(t.symbols.exported, true),
+          isNotNull(t.symbols.signature),
+        ),
+      )
+      .orderBy(asc(t.symbols.path), asc(t.symbols.line), asc(t.symbols.name));
+    return rows.map((r) => ({ path: r.path, signature: r.signature! }));
   }
 
   /** Repo-map candidates: symbols with a signature, joined to rank, ordered. */

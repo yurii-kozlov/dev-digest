@@ -14,6 +14,7 @@ export function AppFrame({
 }) {
   return (
     <div
+      className="app-frame"
       style={{
         display: "flex",
         width: "100%",

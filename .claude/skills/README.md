@@ -16,7 +16,11 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [zod](zod/SKILL.md) | Full-stack | Zod schema validation, parsing, error handling, type inference |
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
+| [spec-writing](spec-writing/SKILL.md) | Shared | Spec template for `<pkg>/specs/`, EARS acceptance criteria with priority and `[verify: …]` tags, untrusted-input and lint checklists |
+| [ux-design-review](ux-design-review/SKILL.md) | Frontend | Design review: UI states, corner cases, Nielsen heuristics, WCAG 2.2 AA thresholds → proposals and ACs |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
+| [implement](implement/SKILL.md) | Shared | `/implement <plan>` (user-invoked): executes an approved plan — implementer groups → architecture fix rounds → checks → plan-verifier + /code-review fix rounds → docs; tests only with `--tests`; resumable state in `.devdigest/implement/<slug>/` |
+| [workflow-retro](workflow-retro/SKILL.md) | Shared | `/workflow-retro` (user-invoked): retro of a multi-agent run — tokens and API-equivalent cost, agents, order, parallelism, errors, duplication, reviewer precision, cheaper-model candidates, agent/skill version hashes + the agents' own `## Retro` notes → proposals; reports and `history.jsonl` in `.devdigest/retros/` (`/implement` S7 writes the metrics line) |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Capture verified, non-obvious learnings into the module INSIGHTS.md (mid-session + wrap-up) |
 
 ## What Are Skills?

@@ -291,3 +291,71 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- app shell, narrow windows (SPEC-07 NFR-4: usable at 320 px) ----
+   The sidebar stacks above the page as a compact block, so it takes no width from it,
+   and the document scrolls. !important beats the shell's inline desktop styles. */
+@media (max-width: 640px) {
+  .app-frame {
+    flex-direction: column;
+    height: auto !important;
+  }
+  .app-sidebar {
+    width: 100% !important;
+    padding: 10px 12px !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border);
+    /* The repo switcher menu opens over the page; clipping would cut it off. */
+    overflow: visible !important;
+  }
+  .app-sidebar-nav {
+    flex: none !important;
+    overflow: visible !important;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .app-nav-group {
+    display: contents;
+  }
+  /* Out of sight to save height; still read by screen readers. */
+  .app-nav-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .app-sidebar a > div {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+  .app-topbar {
+    flex-wrap: wrap;
+    height: auto !important;
+    min-height: 52px;
+    gap: 8px !important;
+    padding: 8px 12px !important;
+  }
+  .app-crumbs {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .app-crumbs span {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .app-search {
+    width: auto !important;
+  }
+  /* Hidden from sight only: it is the button's accessible name. */
+  .app-search-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .app-search-kbd {
+    display: none;
+  }
+}

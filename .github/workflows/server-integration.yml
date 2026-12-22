@@ -62,4 +62,8 @@ jobs:
       # script. The `.it.test` filter selects exactly the 12 DB-backed files.
       # vitest's config gives these a 120s timeout for container spin-up; no API
       # keys needed — LLM/git are mocked.
-      - run: pnpm exec vitest run .it.test
+      - run: pnpm exec vitest run .it.test --exclude '**/project-context-run.it.test.ts'
+
+      # Asserts a 300 ms limit, so it runs alone (as in scripts/verify-all.sh): with
+      # every suite in parallel it measures the load of the runner, not the code.
+      - run: pnpm exec vitest run test/project-context-run.it.test.ts

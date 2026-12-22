@@ -39,6 +39,13 @@ export interface IndexResult {
   reason?: string;
 }
 
+/**
+ * The import graph of the last index run: built, failed (graph error or time
+ * budget), unknown (older index with no edges and no record) or empty (no
+ * supported files).
+ */
+export type IndexGraphState = 'built' | 'failed' | 'unknown' | 'empty';
+
 export interface IndexState extends IndexResult {
   repoId: string;
   lastIndexedSha: string;
@@ -47,6 +54,8 @@ export interface IndexState extends IndexResult {
   /** True when the layer is running on the ripgrep fallback. */
   degraded?: boolean;
   degradedReason?: DegradedReason;
+  /** Set for a persisted index row. */
+  graph?: IndexGraphState;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +138,115 @@ export interface RepoMapResult {
   reason?: DegradedReason;
 }
 
+// ---------------------------------------------------------------------------
+// Onboarding facts (facade method `getOnboardingFacts`, SPEC-06 AC-1 to AC-3).
+// Everything here is computed without an LLM and ordered deterministically.
+// ---------------------------------------------------------------------------
+
+export type OnboardingPackageManager = 'pnpm' | 'yarn' | 'npm' | 'bun';
+
+/** A repo root or a folder at most 2 levels below it that holds a manifest. */
+export interface OnboardingPackage {
+  /** Repo-relative folder, '' for the root. */
+  folder: string;
+  /** Names of the manifests and lockfiles found in the folder, sorted. */
+  files: string[];
+  node: {
+    name: string | null;
+    main: string | null;
+    bin: string[];
+    packageManager: OnboardingPackageManager | null;
+    scripts: Record<string, string>;
+    dependencies: string[];
+    devDependencies: string[];
+  } | null;
+  python: { name: string | null; scripts: string[]; dependencies: string[] } | null;
+  /** Main packages reachable from a `go.mod` folder: '.' and/or `cmd/<name>`. */
+  goMains: string[];
+  makeTargets: string[];
+  composeServices: Array<{ name: string; build: boolean }> | null;
+  /** Variable names of `.env.example`; values are never read into facts. */
+  envNames: string[] | null;
+}
+
+export interface OnboardingScript {
+  folder: string;
+  source: 'package.json' | 'make';
+  name: string;
+  /** The script body; null for a Make target. */
+  command: string | null;
+}
+
+export interface OnboardingStack {
+  languages: string[];
+  frameworks: string[];
+  packageManagers: string[];
+}
+
+export interface OnboardingStructureEntry {
+  /** Top-level folder, or '.' for the files in the root. */
+  path: string;
+  sourceFiles: number;
+}
+
+export interface OnboardingRoute {
+  file: string;
+  /** "METHOD /path". */
+  route: string;
+}
+
+export interface OnboardingRankedFile {
+  path: string;
+  rank: number;
+  /** Number of files that import this one. */
+  importers: number;
+  importedByTest: boolean;
+  routes: string[];
+  entryPoint: boolean;
+  /** Exported signatures; filled for the top of the list only. */
+  signatures: string[];
+}
+
+export interface OnboardingCriticalPath {
+  path: string;
+  reason: string;
+}
+
+export interface OnboardingTodo {
+  path: string;
+  line: number;
+  text: string;
+}
+
+export interface OnboardingIndexInfo {
+  /** Status full/partial, import graph built and at least one ranked file. */
+  usable: boolean;
+  filesIndexed: number;
+  filesTotal: number;
+  partial: boolean;
+  /** The working copy holds at least one TypeScript or JavaScript file. */
+  hasTsJsFiles: boolean;
+}
+
+export interface OnboardingFacts {
+  /** Last indexed commit, or the working copy's head without a usable index. */
+  commitSha: string;
+  index: OnboardingIndexInfo;
+  stack: OnboardingStack;
+  structure: OnboardingStructureEntry[];
+  routes: OnboardingRoute[];
+  scripts: OnboardingScript[];
+  packages: OnboardingPackage[];
+  /** The complete reading path, in order; empty without a usable index. */
+  rankedFiles: OnboardingRankedFile[];
+  /** All critical paths, in order; empty without a usable index. */
+  criticalPaths: OnboardingCriticalPath[];
+  /** The first TODO/FIXME comments by path and line, and how many there are. */
+  todos: { items: OnboardingTodo[]; total: number };
+  /** The first 8 KB of the root README. */
+  readme: string | null;
+}
+
 /**
  * The facade. Studio (T2+) serves reads purely from the Postgres cache; T1 and
  * CI may parse diff-scoped on the hot path. Indexing runs through
@@ -169,4 +287,14 @@ export interface RepoIntel {
     opts?: { exclude?: string[] },
   ): Promise<string[]>;
   getCriticalPaths(repoId: string): Promise<string[][]>;
+
+  /**
+   * Deterministic facts for the onboarding tour, or `null` without a working
+   * copy. Takes the repo's index turn; after `maxWaitMs` the file facts are
+   * still returned, with the index marked unusable.
+   */
+  getOnboardingFacts(
+    repoId: string,
+    opts: { maxWaitMs: number },
+  ): Promise<OnboardingFacts | null>;
 }

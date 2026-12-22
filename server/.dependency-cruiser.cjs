@@ -47,6 +47,8 @@ const SDK_PKGS = npm([
   'p-queue',
   'dotenv',
   'fflate',
+  'yaml',
+  'smol-toml',
 ]);
 
 /** @type {import('dependency-cruiser').IConfiguration} */

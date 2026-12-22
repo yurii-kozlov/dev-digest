@@ -101,3 +101,6 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `06-onboarding` | `/onboarding` → add-repository form renders (no submit) |
 | `07-settings` | `/settings/api-keys` + `/settings/models` → section titles render |
 | `08-skills` | `/skills/new` → create a skill → listed + Preview shows `### Skill:` block → link it in Security Reviewer's Skills tab → "1 of 1 enabled". **Writes** (one skill + link): hermetic stack only; uses `find placeholder` for unlabelled inputs |
+| `12-onboarding-tour` | sidebar → Onboarding Tour → "Repo not cloned yet" with "Refresh repo" (not clicked) |
+| `13-onboarding-tour-narrow` | the same page at 320 px: main content at least 288 px wide, no horizontal scroll, "Refresh repo" visible |
+| `14-pr-brief` | PR #482 → Overview → PR Brief block with "Generate brief" (not clicked) |

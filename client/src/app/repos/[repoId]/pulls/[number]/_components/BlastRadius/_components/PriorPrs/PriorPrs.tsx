@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button, Icon } from "@devdigest/ui";
 import { usePrHistory } from "@/lib/hooks/pr-history";
 import { githubPrUrl } from "@/lib/github-urls";
-import { relativeTime } from "../../../../../helpers";
+import { relativeTime } from "@/lib/relative-time";
 import { s } from "./styles";
 
 interface PriorPrsProps {

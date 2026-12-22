@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ProjectContextDetail } from './project-context.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -54,6 +55,10 @@ export const PromptAssembly = z.object({
   skills_tokens: z.number().int().nullish(),
   memory: z.string().nullish(),
   specs: z.string().nullish(),
+  /** Per-doc attribution of the project-context block; absent on legacy traces. */
+  specs_detail: z.array(ProjectContextDetail).nullish(),
+  /** Tokens the whole project-context block added to the prompt. */
+  specs_tokens: z.number().int().nullish(),
   /** Callers-of-changed-symbols digest (repo-intel); null when absent. */
   callers: z.string().nullish(),
   /** Repo skeleton / map (repo-intel); null when absent. Enables per-slot token

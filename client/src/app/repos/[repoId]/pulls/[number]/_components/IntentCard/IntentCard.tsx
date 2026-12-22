@@ -9,17 +9,33 @@ import { useTranslations } from "next-intl";
 import { Badge, Button, EmptyState, Icon, SectionLabel, Skeleton } from "@devdigest/ui";
 import { usePrIntent, useClassifyIntent } from "@/lib/hooks/intent";
 import { STATUS_COLOR } from "./constants";
-import { confidenceKey, listedSources, riskIcon, statusKey } from "./helpers";
+import { riskIcon } from "../../_lib/risk-icon";
+import { confidenceKey, listedSources, statusKey } from "./helpers";
 import { s } from "./styles";
 
-export function IntentCard({ prId }: { prId: string | null }) {
+export function IntentCard({
+  prId,
+  riskAreas,
+  riskPlaceholder,
+}: {
+  prId: string | null;
+  /** The brief's risks. When given, they replace the intent's phrases and show in every state. */
+  riskAreas?: React.ReactNode;
+  /** Shown while there are no risks and no phrases to show yet. */
+  riskPlaceholder?: React.ReactNode;
+}) {
   const t = useTranslations("intent");
+  const tBrief = useTranslations("brief");
   const query = usePrIntent(prId);
   const classify = useClassifyIntent(prId);
   const [showMissing, setShowMissing] = React.useState(false);
   const intent = query.data?.intent ?? null;
 
   const runClassify = () => classify.mutate();
+  const hasPhrases = !!intent && intent.risk_areas.length > 0;
+  const otherRisks = riskAreas ?? (hasPhrases ? null : riskPlaceholder);
+  // True when the body is the intent itself, which places the risks above its footer.
+  let showsIntent = false;
 
   let body: React.ReactNode;
   if (query.isLoading) {
@@ -56,6 +72,7 @@ export function IntentCard({ prId }: { prId: string | null }) {
       />
     );
   } else {
+    showsIntent = true;
     const confidence = confidenceKey(intent.confidence);
     const sources = listedSources(intent.sources);
     const hasTrustSignals = intent.stale || confidence === "low" || intent.missing_context.length > 0;
@@ -114,10 +131,11 @@ export function IntentCard({ prId }: { prId: string | null }) {
           />
         </div>
 
-        {intent.risk_areas.length > 0 && (
+        {otherRisks}
+        {!riskAreas && hasPhrases && (
           <>
             <hr style={s.divider} />
-            <SectionLabel icon="AlertTriangle">{t("riskAreas")}</SectionLabel>
+            <SectionLabel icon="AlertTriangle">{tBrief("riskAreas")}</SectionLabel>
             <div style={s.chips}>
               {intent.risk_areas.map((r) => {
                 const { name, color } = riskIcon(r);
@@ -174,6 +192,7 @@ export function IntentCard({ prId }: { prId: string | null }) {
         {t("title")}
       </SectionLabel>
       <div aria-live="polite">{body}</div>
+      {!showsIntent && otherRisks}
     </section>
   );
 }

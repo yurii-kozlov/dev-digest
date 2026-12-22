@@ -62,6 +62,13 @@ export interface StructuredRequest<T> {
   timeoutMs?: number;
   maxRetries?: number;
   /**
+   * Caps the length (characters) of the repair message sent back after an invalid
+   * answer, so a repair request has a bounded size. Unset → sent in full.
+   */
+  maxRepairChars?: number;
+  /** Aborts the in-flight request; no further request (repair or retry) is sent. */
+  signal?: AbortSignal;
+  /**
    * OpenRouter session id — groups related generations (e.g. all map-reduce
    * chunks of one review) into a session in the OpenRouter dashboard. Sent as
    * the `session_id` body field; ignored by providers that don't support it.

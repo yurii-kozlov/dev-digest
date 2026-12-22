@@ -38,6 +38,12 @@ import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
+import { ProjectContextRepository } from '../modules/project-context/infrastructure/project-context.repository.js';
+import { type DocFileSource, FsDocFileSource } from '../adapters/doc-files/index.js';
+import { type ManifestParser, LibManifestParser } from '../adapters/manifests/index.js';
+import { OnboardingRepository } from '../modules/onboarding/infrastructure/onboarding.repository.js';
+import { RepoRepository } from '../modules/repos/index.js';
+import { BriefRepository } from '../modules/brief/infrastructure/brief.repository.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -60,6 +66,10 @@ export interface ContainerOverrides {
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
+  /** Project-context doc reader (M5) — tests inject `FakeDocFiles`. */
+  docFiles?: DocFileSource;
+  /** Manifest parsing for the onboarding facts. */
+  manifests?: ManifestParser;
 }
 
 export class Container {
@@ -93,7 +103,14 @@ export class Container {
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
+  private _docFiles?: DocFileSource;
+  private _manifests?: ManifestParser;
+  private _reposRepo?: RepoRepository;
+  private _onboardingRepo?: OnboardingRepository;
+  private _onboardingJobs?: JobRunner;
+  private _projectContextRepo?: ProjectContextRepository;
   private _priceBook?: PriceBook;
+  private _briefRepo?: BriefRepository;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
     this.config = config;
@@ -140,6 +157,10 @@ export class Container {
     return (this._intentRepo ??= new IntentRepository(this.db));
   }
 
+  get briefRepo(): BriefRepository {
+    return (this._briefRepo ??= new BriefRepository(this.db));
+  }
+
   get smartDiffRepo(): SmartDiffRepository {
     return (this._smartDiffRepo ??= new SmartDiffRepository(this.db));
   }
@@ -179,6 +200,44 @@ export class Container {
     if (this.overrides.depgraph) return this.overrides.depgraph;
     this._depgraph ??= new DepCruiseGraph();
     return this._depgraph;
+  }
+
+  get projectContextRepo(): ProjectContextRepository {
+    return (this._projectContextRepo ??= new ProjectContextRepository(this.db));
+  }
+
+  /** Read-only access to repo docs for project context (M5). */
+  get docFiles(): DocFileSource {
+    if (this.overrides.docFiles) return this.overrides.docFiles;
+    this._docFiles ??= new FsDocFileSource(this.git);
+    return this._docFiles;
+  }
+
+  /** Parses repo manifests (package.json, pyproject, Makefile, Compose, env names). */
+  get manifests(): ManifestParser {
+    if (this.overrides.manifests) return this.overrides.manifests;
+    this._manifests ??= new LibManifestParser();
+    return this._manifests;
+  }
+
+  get reposRepo(): RepoRepository {
+    return (this._reposRepo ??= new RepoRepository(this.db));
+  }
+
+  get onboardingRepo(): OnboardingRepository {
+    return (this._onboardingRepo ??= new OnboardingRepository(this.db, this.reposRepo));
+  }
+
+  /**
+   * A queue of its own for onboarding tours, so index runs and other repos' tours
+   * do not use up a tour's time limit. No retries: nothing runs twice.
+   */
+  get onboardingJobs(): JobRunner {
+    return (this._onboardingJobs ??= new JobRunner(this.db, {
+      concurrency: 16,
+      retries: 0,
+      timeoutMs: 110_000,
+    }));
   }
 
   /** Token counter (js-tiktoken) for the repo-map budget search. */

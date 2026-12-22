@@ -4,6 +4,8 @@
  * stable structured body (ApiErrorBody): { error: { code, message, details } }.
  */
 
+import type { StructuredOutputInfo } from '@devdigest/reviewer-core';
+
 export class AppError extends Error {
   constructor(
     public readonly code: string,
@@ -34,9 +36,37 @@ export class ExternalServiceError extends AppError {
   }
 }
 
+/**
+ * The model answered, but its output stayed invalid after every attempt. Same
+ * code and status as `ExternalServiceError`; satisfies reviewer-core's
+ * `isStructuredOutputError` guard.
+ */
+export class InvalidModelOutputError extends ExternalServiceError implements StructuredOutputInfo {
+  readonly isStructuredOutput = true;
+  readonly model: string;
+  readonly tokensIn: number;
+  readonly tokensOut: number;
+  readonly costUsd: number | null;
+
+  constructor(message: string, info: StructuredOutputInfo, details?: unknown) {
+    super(message, details);
+    this.model = info.model;
+    this.tokensIn = info.tokensIn;
+    this.tokensOut = info.tokensOut;
+    this.costUsd = info.costUsd;
+  }
+}
+
 export class ConfigError extends AppError {
   constructor(message: string, details?: unknown) {
     super('config_error', message, 500, details);
+  }
+}
+
+/** An unexpected failure, reported with a message that is safe to show. */
+export class InternalError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super('internal_error', message, 500, details);
   }
 }
 

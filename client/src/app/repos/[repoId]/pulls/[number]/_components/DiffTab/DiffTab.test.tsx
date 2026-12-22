@@ -5,9 +5,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiffResponse } from "@devdigest/shared";
 import prReview from "../../../../../../../../messages/en/prReview.json";
 import shell from "../../../../../../../../messages/en/shell.json";
+import brief from "../../../../../../../../messages/en/brief.json";
 
 const h = vi.hoisted(() => ({
   reviews: undefined as unknown,
+  reviewsError: false,
   smartDiff: { data: undefined as unknown, isLoading: false, isError: false },
   post: undefined as unknown as ReturnType<typeof vi.fn>,
 }));
@@ -18,10 +20,12 @@ vi.mock("@/lib/hooks/reviews", async () => {
     ...actual,
     usePrComments: () => ({ data: [] }),
     useCreatePrComment: () => ({ isPending: false, mutateAsync: vi.fn() }),
-    usePrReviews: () => ({ data: h.reviews, isSuccess: h.reviews !== undefined }),
+    usePrReviews: () => ({ data: h.reviews, isSuccess: h.reviews !== undefined, isError: h.reviewsError }),
   };
 });
-vi.mock("@/lib/hooks/smart-diff", () => ({ useSmartDiff: () => h.smartDiff }));
+vi.mock("@/lib/hooks/smart-diff", () => ({
+  useSmartDiff: () => ({ ...h.smartDiff, isSuccess: h.smartDiff.data !== undefined }),
+}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   h.post = vi.fn().mockResolvedValue({ finding: {} });
@@ -100,7 +104,7 @@ function renderTab() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell, brief }}>
         <DiffTab prId="p1" filesCount={FILES.length} files={FILES} repoFullName="acme/api" headSha="sha1" />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -114,6 +118,7 @@ const paths = () => screen.getAllByText((_, el) => !!el && el.classList.contains
 
 beforeEach(() => {
   h.reviews = [];
+  h.reviewsError = false;
   h.smartDiff = { data: smartDiff(), isLoading: false, isError: false };
   h.post.mockClear();
 });
@@ -261,5 +266,132 @@ describe("DiffTab empty state", () => {
     h.reviews = review([]);
     renderTab();
     expect(screen.queryByText(/No review yet/)).not.toBeInTheDocument();
+  });
+});
+
+describe("DiffTab with a target", () => {
+  const scroll = vi.fn();
+  beforeEach(() => {
+    scroll.mockReset();
+    Element.prototype.scrollIntoView = scroll;
+  });
+  afterEach(() => {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  const tree = (target: { file: string; line: number | null } | null, files: PrFile[]) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell, brief }}>
+        <DiffTab prId="p1" filesCount={files.length} files={files} target={target} />
+      </NextIntlClientProvider>
+    </QueryClientProvider>
+  );
+  const renderTarget = (file: string, line: number | null, files: PrFile[] = FILES) =>
+    render(tree({ file, line }, files));
+  const fileCard = (path: string) => screen.getByRole("group", { name: path });
+  const currentLine = () => document.querySelector('[aria-current="location"]');
+  /** The elements that were scrolled to, with the options used. */
+  const scrolls = () => scroll.mock.calls.map((args, i) => ({ el: scroll.mock.instances[i], options: args[0] }));
+
+  it("AC-8 AC-9: opens a file in a collapsed group, highlights the line, scrolls to it and focuses the file", () => {
+    renderTarget("README.md", 2);
+    expect(screen.getByRole("button", { name: /Docs/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Boilerplate/ })).toHaveAttribute("aria-expanded", "false");
+    const card = fileCard("README.md");
+    expect(within(card).getByText("added README.md")).toBeInTheDocument();
+    expect(currentLine()).toHaveTextContent("added README.md");
+    expect(document.querySelectorAll('[aria-current="location"]')).toHaveLength(1);
+    expect(scrolls()).toEqual([{ el: currentLine(), options: { block: "center" } }]);
+    expect(card).toHaveFocus();
+  });
+
+  it("AC-8: opens a file with more than 200 changed lines", () => {
+    const big = { ...file("src/core.ts"), additions: 150, deletions: 60 };
+    const files = FILES.map((f) => (f.path === big.path ? big : f));
+    renderTarget("src/core.ts", 2, files);
+    expect(within(fileCard("src/core.ts")).getByText("added src/core.ts")).toBeInTheDocument();
+    expect(currentLine()).toHaveTextContent("added src/core.ts");
+  });
+
+  it("AC-8 EC-7: shows the target in the Original order and does not reveal it a second time", () => {
+    renderTarget("src/core.ts", 2);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+    expect(currentLine()).toHaveTextContent("added src/core.ts");
+    expect(within(fileCard("src/core.ts")).getByText("added src/core.ts")).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the line is not in the shown diff", patch("src/core.ts")],
+    ["the file has no diff text", null],
+  ])("AC-8 EC-8: shows the file without a highlight when %s", (_name, diff) => {
+    const files = FILES.map((f) => (f.path === "src/core.ts" ? { ...f, patch: diff } : f));
+    renderTarget("src/core.ts", 99, files);
+    const card = fileCard("src/core.ts");
+    expect(currentLine()).toBeNull();
+    expect(scrolls()).toEqual([{ el: card, options: { block: "start" } }]);
+    expect(card).toHaveFocus();
+  });
+
+  it("AC-10: a target without a line shows and focuses the file", () => {
+    renderTarget("pnpm-lock.yaml", null);
+    const card = fileCard("pnpm-lock.yaml");
+    expect(within(card).getByText("added pnpm-lock.yaml")).toBeInTheDocument();
+    expect(currentLine()).toBeNull();
+    expect(card).toHaveFocus();
+  });
+
+  it("AC-9: highlights the added line when the patch ends in a no-newline marker", () => {
+    const diff = "@@ -1,1 +1,2 @@\n ctx\n+the last line\n\\ No newline at end of file";
+    renderTarget("src/core.ts", 2, [{ ...file("src/core.ts"), patch: diff }]);
+    expect(currentLine()).toHaveTextContent("the last line");
+  });
+
+  it("AC-11 NFR-4 NFR-8: a file outside the PR gets the message with its path, focused, above the normal diff", () => {
+    const path = "src/caller<b>x</b>.ts";
+    renderTarget(path, 4);
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent(`File not in this PR's diff: ${path}`);
+    expect(note.querySelector("b")).toBeNull();
+    expect(note).toHaveFocus();
+    expect(note.compareDocumentPosition(screen.getByText("src/core.ts")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("group", { name: /src|README|lock/ })).not.toBeInTheDocument();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it.each(["Smart Diff", "the reviews"])("AC-8: reveals once, only after %s arrived", (late) => {
+    if (late === "Smart Diff") h.smartDiff = { data: undefined, isLoading: true, isError: false };
+    else h.reviews = undefined;
+    const target = { file: "src/core.ts", line: 2 };
+    const view = render(tree(target, FILES));
+    expect(scroll).not.toHaveBeenCalled();
+
+    h.smartDiff = { data: smartDiff(), isLoading: false, isError: false };
+    h.reviews = [];
+    view.rerender(tree(target, FILES));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(fileCard("src/core.ts")).toHaveFocus();
+    view.rerender(tree(target, FILES));
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC-8: still reveals when the reviews and Smart Diff fail", () => {
+    h.reviews = undefined;
+    h.reviewsError = true;
+    h.smartDiff = { data: undefined, isLoading: false, isError: true };
+    renderTarget("src/core.ts", 2);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(fileCard("src/core.ts")).toHaveFocus();
+  });
+
+  it("NFR-6: without a target nothing is opened, highlighted, scrolled or focused", () => {
+    render(tree(null, FILES));
+    expect(screen.getByRole("button", { name: /Docs/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: /src|README|lock/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(currentLine()).toBeNull();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(document.body).toHaveFocus();
   });
 });

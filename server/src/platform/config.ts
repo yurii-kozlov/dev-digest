@@ -2,6 +2,8 @@ import 'dotenv/config';
 import { z } from 'zod';
 import { homedir } from 'node:os';
 import { join, isAbsolute, resolve } from 'node:path';
+import picomatch from 'picomatch';
+import { ConfigError } from './errors.js';
 
 /**
  * Central, zod-validated environment config. Loaded once at startup.
@@ -46,6 +48,8 @@ const EnvSchema = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['standard', 'verbose']).optional(),
   ),
+  // Project context (M5): comma-separated globs of repo docs the studio lists.
+  PROJECT_CONTEXT_GLOBS: z.string().optional(),
   LOG_LEVEL: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
@@ -88,7 +92,55 @@ export type AppConfig = {
    * a verbose request was downgraded (logged once at startup).
    */
   promptLog: { mode: 'standard' | 'verbose'; verboseRefused?: string };
+  /** Project-context doc discovery (M5). */
+  projectContext: {
+    /** Configured globs, as given (for display). */
+    globs: string[];
+    /** True when a repo-relative path is a doc: matches a glob and is not under `.git/`. */
+    isDocPath: (path: string) => boolean;
+  };
 };
+
+export const DEFAULT_PROJECT_CONTEXT_GLOBS = '**/{specs,docs,insights}/**/*.md';
+
+/** Parse + compile the project-context globs once. An invalid glob throws a ConfigError naming it. */
+export function resolveProjectContextGlobs(raw: string | undefined): AppConfig['projectContext'] {
+  // Split on commas outside braces so the default `{a,b}` alternation survives.
+  const globs: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of raw && raw.trim() ? raw : DEFAULT_PROJECT_CONTEXT_GLOBS) {
+    if (ch === '{') depth++;
+    if (ch === '}') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) {
+      globs.push(cur.trim());
+      cur = '';
+    } else cur += ch;
+  }
+  globs.push(cur.trim());
+  const list = globs.filter((g) => g.length > 0);
+  const matchers = list.map((g) => {
+    try {
+      // picomatch is lenient: reject unbalanced braces/brackets and absolute or `..` globs explicitly.
+      if (
+        (g.match(/\{/g) ?? []).length !== (g.match(/\}/g) ?? []).length ||
+        (g.match(/\[/g) ?? []).length !== (g.match(/\]/g) ?? []).length ||
+        g.startsWith('/') ||
+        g.split('/').includes('..')
+      ) {
+        throw new Error('unbalanced or unsafe pattern');
+      }
+      return picomatch(g, { dot: true });
+    } catch (err) {
+      throw new ConfigError(`PROJECT_CONTEXT_GLOBS: invalid glob "${g}": ${(err as Error).message}`);
+    }
+  });
+  return {
+    globs: list,
+    isDocPath: (path) =>
+      !/(^|\/)\.git(\/|$)/.test(path) && matchers.some((m) => m(path)),
+  };
+}
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
@@ -134,5 +186,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
     promptLog: resolvePromptLog(parsed.DEVDIGEST_PROMPT_LOG, parsed.NODE_ENV, parsed.API_HOST),
+    projectContext: resolveProjectContextGlobs(parsed.PROJECT_CONTEXT_GLOBS),
   };
 }

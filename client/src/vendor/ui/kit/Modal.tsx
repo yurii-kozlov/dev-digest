@@ -1,6 +1,26 @@
 import React from "react";
 import { IconBtn } from "../primitives";
 
+/** Gives focus back to whatever had it when the dialog opened (WCAG 2.4.3). */
+function useReturnFocus() {
+  const ref = React.useRef<HTMLDivElement>(null);
+  // Read during the first render: an `autoFocus` child takes focus before effects run.
+  const [opener] = React.useState(() =>
+    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
+  );
+  React.useEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      // Still in the DOM: StrictMode's effect replay, not a close.
+      if (dialog?.isConnected) return;
+      // Leave focus alone if closing already moved it somewhere else.
+      if (document.activeElement && document.activeElement !== document.body) return;
+      opener?.focus();
+    };
+  }, [opener]);
+  return ref;
+}
+
 export function Modal({
   width = 720,
   title,
@@ -16,6 +36,7 @@ export function Modal({
   children?: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const dialogRef = useReturnFocus();
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", zIndex: 50, padding: 28 }}>
       <div
@@ -23,6 +44,7 @@ export function Modal({
         style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", animation: "ddfadein .15s ease" }}
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         style={{

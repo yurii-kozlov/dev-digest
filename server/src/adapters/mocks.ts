@@ -34,6 +34,13 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import type { DocFileSource, DocListing, DocReadResult } from './doc-files/index.js';
+import type {
+  ComposeManifest,
+  ManifestParser,
+  PackageJsonManifest,
+  PyprojectManifest,
+} from './manifests/index.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -347,5 +354,63 @@ export class MockSecretsProvider implements SecretsProvider {
   constructor(private secrets: Partial<Record<string, string>> = {}) {}
   async get(key: SecretKey): Promise<string | undefined> {
     return this.secrets[key as string];
+  }
+}
+
+// ---------- Fake DocFileSource ----------
+/** In-memory doc files keyed by repo-relative path; any root is accepted. */
+export class FakeDocFiles implements DocFileSource {
+  /** Set false to imitate a partial listing. */
+  complete = true;
+
+  constructor(
+    public files: Record<string, string | DocReadResult> = {},
+    private head = 'a1b2c3d4',
+  ) {}
+
+  async listFiles(): Promise<DocListing> {
+    return { files: Object.keys(this.files), complete: this.complete };
+  }
+  async readDoc(_root: string, rel: string): Promise<DocReadResult> {
+    const f = this.files[rel];
+    if (f === undefined) return { status: 'missing' };
+    if (typeof f !== 'string') return f;
+    return { status: 'ok', text: f, bytes: Buffer.byteLength(f), sha256: `fake-${f.length}-${f.slice(0, 16)}` };
+  }
+  async findLiterals(_root: string, literals: string[]): Promise<Set<string>> {
+    const hay = Object.values(this.files).filter((f): f is string => typeof f === 'string').join('\n');
+    return new Set(literals.filter((l) => hay.includes(l)));
+  }
+  async headSha(): Promise<string> {
+    return this.head;
+  }
+}
+
+// ---------- Mock ManifestParser ----------
+export interface MockManifestOptions {
+  packageJson?: PackageJsonManifest | null;
+  pyproject?: PyprojectManifest | null;
+  makeTargets?: string[];
+  compose?: ComposeManifest | null;
+  envNames?: string[];
+}
+
+/** Returns the caller-supplied fixtures whatever the text is; empty by default. */
+export class MockManifestParser implements ManifestParser {
+  constructor(private opts: MockManifestOptions = {}) {}
+  parsePackageJson(_text: string): PackageJsonManifest | null {
+    return this.opts.packageJson ?? null;
+  }
+  parsePyproject(_text: string): PyprojectManifest | null {
+    return this.opts.pyproject ?? null;
+  }
+  parseMakeTargets(_text: string): string[] {
+    return this.opts.makeTargets ?? [];
+  }
+  parseCompose(_text: string): ComposeManifest | null {
+    return this.opts.compose ?? null;
+  }
+  parseEnvNames(_text: string): string[] {
+    return this.opts.envNames ?? [];
   }
 }

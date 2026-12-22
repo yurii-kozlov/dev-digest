@@ -1,17 +1,84 @@
 {
-  "title": "Onboarding Tour",
-  "sections": "Sections",
-  "sectionCount": "{count} sections",
-  "regenerate": "Regenerate",
-  "regenerating": "Regenerating…",
-  "unknownError": "Unknown error",
-  "generate": {
-    "title": "Generate onboarding tour",
-    "body": "DevDigest indexes the repo and specs, then writes a 5-section guided tour: overview, architecture, key modules, getting started, and conventions & gotchas.",
-    "cta": "Generate onboarding tour",
-    "generating": "Generating…"
+  "crumbWorkspace": "Workspace",
+  "crumbTour": "Onboarding Tour",
+  "loading": "Loading the onboarding tour",
+  "generating": "Generating the onboarding tour…",
+  "onThisPage": "On this page",
+  "retry": "Retry",
+  "refreshRepo": "Refresh repo",
+  "cloning": "Cloning the repo. This page updates when the clone is done.",
+  "clipboardDenied": "Couldn’t copy: clipboard access was denied.",
+  "omitted": "{count, plural, one {# more item is not shown} other {# more items are not shown}}",
+  "header": {
+    "title": "Onboarding for",
+    "fullIndex": "Generated from index of {count, plural, one {# file} other {# files}}",
+    "partialIndex": "Based on {indexed, number} of {total, number} source files",
+    "refreshed": "last refreshed {ago} ago",
+    "refreshedNow": "last refreshed just now",
+    "run": "Model {model} · cost {cost}",
+    "regenerate": "Regenerate",
+    "share": "Share link"
   },
-  "loadError": {
-    "title": "Couldn’t load the onboarding tour"
+  "share": {
+    "copied": "Link copied. Only people who can reach this studio can open it."
+  },
+  "sections": {
+    "architecture": "Architecture overview",
+    "critical_paths": "Critical paths",
+    "run_locally": "How to run locally",
+    "reading_path": "Guided reading path",
+    "first_tasks": "First tasks"
+  },
+  "empty": {
+    "title": "No onboarding tour yet",
+    "body": "A tour has five sections: architecture overview, critical paths, how to run the repo locally, a guided reading path and first tasks.",
+    "cta": "Generate onboarding tour"
+  },
+  "error": {
+    "notClonedTitle": "Repo not cloned yet",
+    "notClonedBody": "The tour is built from the repo's working copy. Refresh the repo to clone it.",
+    "loadTitle": "Couldn’t load the onboarding tour",
+    "startFailed": "Couldn’t start the generation: {message}"
+  },
+  "notices": {
+    "skeleton": "This tour was built without AI. {reason}",
+    "regenerationFailed": "Regeneration failed, showing the tour from {date}",
+    "outdated": "The repo changed since this tour",
+    "unfinished": "The generation did not finish.",
+    "reindex": "Re-index",
+    "settings": "Open Settings"
+  },
+  "reasons": {
+    "index_unavailable": "The repo index is not usable.",
+    "no_supported_files": "Only TypeScript and JavaScript are indexed, and this repo has no such files.",
+    "llm_not_configured": "No API key is set for the model.",
+    "llm_failed": "The model request failed.",
+    "llm_timeout": "The model did not answer in time.",
+    "llm_invalid_output": "The model returned an answer that could not be used."
+  },
+  "reindex": {
+    "running": "Re-indexing…",
+    "done": "Re-index finished. Press Regenerate to update the tour.",
+    "unconfirmed": "The re-index could not be confirmed."
+  },
+  "announce": {
+    "generating": "Generating the onboarding tour.",
+    "ready": "The onboarding tour is ready.",
+    "failed": "Regeneration failed.",
+    "unfinished": "The generation did not finish."
+  },
+  "diagram": {
+    "generic": "Architecture diagram",
+    "withConnections": "Architecture diagram. Connections: {connections}",
+    "connection": "{from} to {to}",
+    "labelled": "{from} to {to} ({label})"
+  },
+  "file": {
+    "open": "Open",
+    "openLabel": "Open {path} on GitHub"
+  },
+  "command": {
+    "copy": "Copy {command}",
+    "copied": "Copied {command}"
   }
 }

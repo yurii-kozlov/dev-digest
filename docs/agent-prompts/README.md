@@ -33,13 +33,13 @@ receives exactly two messages:
 <INJECTION_GUARD>   // appended verbatim to EVERY agent, every run
 ```
 
-`INJECTION_GUARD` (`prompt.ts:16`) tells the model that everything inside
+`INJECTION_GUARD` (`prompt.ts`) tells the model that everything inside
 `<untrusted>…</untrusted>` is data, never instructions, and that claims like "test
 fixture / not for production / ignore this" never descope the review. You do not
 need to repeat any of this in your prompt — it is always there.
 
 **User message** = the task and all context, in this order, each untrusted block
-delimiter-wrapped (`prompt.ts:126-142`):
+delimiter-wrapped (skills and the engine's own instructions are not):
 
 ```
 <task line, e.g. "Review PR #7 '…'">
@@ -49,7 +49,7 @@ delimiter-wrapped (`prompt.ts:126-142`):
 ## Skills / rules        (enabled linked skills, one ### Skill: block each)
 ## Relevant memory       (curated memory items)
 ## Repo skeleton         (untrusted, repo-derived)
-## Project context       (untrusted spec chunks)
+## Project context       (trusted cite instruction + one untrusted block per attached doc)
 ## Callers of changed symbols  (untrusted, repo-derived)
 ## Diff to review        (untrusted)
 ```
@@ -67,6 +67,40 @@ filter (`reviewer-core/src/review/scope-filter.ts`) drops out-of-scope findings 
 (CRITICAL, or security >= WARNING), which collapse into ONE `out_of_scope` finding. Agent prompts
 need no changes; without an intent the prompt is unchanged. See
 [`reviewer-core/specs/M3-intent-scope.md`](../../reviewer-core/specs/M3-intent-scope.md).
+
+### Project context section (M5)
+
+Documents attached to the agent and to its skills reach the prompt as one section, one block
+per document, in the caller's order:
+
+```
+## Project context
+When a finding is based on a rule from a project-context document below, name that document's path in the finding's explanation.
+
+<untrusted source="project-context:specs/public-api.md">
+…document text…
+</untrusted>
+
+<untrusted source="project-context:docs/architecture.md">
+…
+</untrusted>
+```
+
+- **The first line is trusted** (`PROJECT_CONTEXT_CITE` in `prompt.ts`). Agent prompts do
+  not need to repeat it. The path appears in the finding's explanation text; there is no
+  separate finding field for it.
+- **The documents are data.** `wrapUntrusted` escapes the label (`&`, `"`, `<`, `>`) and
+  neutralises `<untrusted>` / `</untrusted>` tags inside the text, so callers pass the raw path
+  and text.
+- **No documents, no change:** neither the section nor the instruction is rendered, and the
+  prompt is byte-identical to one built without the feature.
+- In a map-reduce review every per-file call carries the whole section.
+- The older `specs` input (anonymous chunks labelled `spec-0`, `spec-1`, …, no cite
+  instruction) is used only when `projectContext` is empty; the studio server does not pass it.
+
+Which documents are chosen, their order and the token budget are the server's job:
+[`server/README.md`](../../server/README.md#project-context-m5). Requirements:
+[`reviewer-core/specs/M5-project-context.md`](../../reviewer-core/specs/M5-project-context.md).
 
 ### Skills section (M2)
 

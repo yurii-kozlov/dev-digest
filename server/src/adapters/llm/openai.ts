@@ -8,9 +8,9 @@ import type {
   StructuredResult,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
-import { toJsonSchema, parseWithRepair } from '@devdigest/reviewer-core';
+import { toJsonSchema, parseWithRepair, capRepairMessage } from '@devdigest/reviewer-core';
 import { estimateCost } from './pricing.js';
-import { ExternalServiceError } from '../../platform/errors.js';
+import { InvalidModelOutputError } from '../../platform/errors.js';
 
 const DEFAULT_TIMEOUT = 60_000;
 const EMBED_MODEL = 'text-embedding-3-small';
@@ -94,20 +94,24 @@ export class OpenAIProvider implements LLMProvider {
     let lastRaw = '';
 
     for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
-      const res = await withRetry(() =>
-        withTimeout(
-          this.client.chat.completions.create({
-            model: req.model,
-            messages,
-            ...tuningParams(req.model, req.temperature, req.maxTokens),
-            response_format: {
-              type: 'json_schema',
-              json_schema: { name: req.schemaName, schema: jsonSchema.schema, strict: true },
+      const res = await withRetry(() => {
+        req.signal?.throwIfAborted();
+        return withTimeout(
+          this.client.chat.completions.create(
+            {
+              model: req.model,
+              messages,
+              ...tuningParams(req.model, req.temperature, req.maxTokens),
+              response_format: {
+                type: 'json_schema',
+                json_schema: { name: req.schemaName, schema: jsonSchema.schema, strict: true },
+              },
             },
-          }),
+            { signal: req.signal },
+          ),
           req.timeoutMs ?? DEFAULT_TIMEOUT,
-        ),
-      );
+        );
+      });
       lastRaw = res.choices?.[0]?.message?.content ?? '';
       tokensIn += res.usage?.prompt_tokens ?? 0;
       tokensOut += res.usage?.completion_tokens ?? 0;
@@ -126,12 +130,22 @@ export class OpenAIProvider implements LLMProvider {
       }
       // reprompt-on-error
       messages.push({ role: 'assistant', content: lastRaw });
-      messages.push({ role: 'user', content: parsed.repromptMessage });
+      messages.push({
+        role: 'user',
+        content: capRepairMessage(parsed.repromptMessage, req.maxRepairChars),
+      });
     }
 
-    throw new ExternalServiceError('OpenAI structured output failed schema validation', {
-      raw: lastRaw,
-    });
+    throw new InvalidModelOutputError(
+      'OpenAI structured output failed schema validation',
+      {
+        model: req.model,
+        tokensIn,
+        tokensOut,
+        costUsd: estimateCost(req.model, tokensIn, tokensOut),
+      },
+      { raw: lastRaw },
+    );
   }
 
   async embed(texts: string[]): Promise<number[][]> {

@@ -70,3 +70,59 @@ describe('extractLinkRefs: limits', () => {
     expect(extractLinkRefs('')).toEqual([]);
   });
 });
+
+describe('extractLinkRefs: long text', () => {
+  it('B-7: scans 64,000 characters without "://" in milliseconds', () => {
+    const body = 'a.'.repeat(32_000);
+
+    const started = performance.now();
+    const refs = extractLinkRefs(body);
+    const elapsed = performance.now() - started;
+
+    expect(refs).toEqual([]);
+    expect(elapsed).toBeLessThan(1000); // today: about 3.3 s
+  }, 30_000);
+
+  it.each([
+    { where: 'at the end of the URL', tail: '.'.repeat(64_000), url: 'https://example.com/' },
+    {
+      where: 'inside the URL',
+      tail: `${'.'.repeat(64_000)}a`,
+      url: `https://example.com/${'.'.repeat(64_000)}a`,
+    },
+  ])('B-7: handles 64,000 punctuation characters $where in milliseconds', ({ tail, url }) => {
+    const body = `https://example.com/${tail}`;
+
+    const started = performance.now();
+    const refs = extractLinkRefs(body);
+    const elapsed = performance.now() - started;
+
+    expect(refs).toMatchObject([{ type: 'unsupported', url }]);
+    expect(elapsed).toBeLessThan(1000);
+  });
+
+  it('B-7: does not read a GitHub issue out of a URL glued to a long word by "-"', () => {
+    const refs = extractLinkRefs(`${'x'.repeat(30)}-https://github.com/acme/api/issues/5`);
+
+    expect(refs).toMatchObject([{ type: 'unsupported' }]);
+  });
+
+  it('finds links after a long unbroken run and inside markdown punctuation', () => {
+    const body = [
+      'a.'.repeat(2_000),
+      '[spec](https://github.com/acme/api/blob/main/docs/spec.md),',
+      '<https://github.com/acme/api/issues/1>.',
+      '`HTTPS://github.com/acme/api/pull/2`',
+      'clone:git+ssh://example.com/acme/api',
+      `${'x'.repeat(2_000)} https://github.com/acme/api/issues/3`,
+    ].join('\n');
+
+    expect(extractLinkRefs(body, Number.POSITIVE_INFINITY)).toMatchObject([
+      { type: 'file', path: 'docs/spec.md' },
+      { type: 'issue', kind: 'linked_issue', number: 1 },
+      { type: 'issue', kind: 'linked_pr', number: 2 },
+      { type: 'unsupported', url: 'git+ssh://example.com/acme/api' },
+      { type: 'issue', kind: 'linked_issue', number: 3 },
+    ]);
+  });
+});

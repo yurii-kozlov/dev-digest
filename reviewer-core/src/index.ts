@@ -20,6 +20,7 @@ export {
   type IntentContext,
   type SkillBlock,
   type PromptParts,
+  type ProjectContextDoc,
   type AssembledPrompt,
 } from './prompt.js';
 
@@ -31,8 +32,13 @@ export {
   toJsonSchema,
   extractJson,
   parseWithRepair,
+  capRepairMessage,
+  StructuredOutputError,
+  isStructuredOutputError,
   type JsonSchema,
   type ParseResult,
+  type StructuredOutputInfo,
+  type StructuredOutputFailure,
 } from './llm/structured.js';
 
 // Map-reduce helpers (reduce partials, slice a file's diff).

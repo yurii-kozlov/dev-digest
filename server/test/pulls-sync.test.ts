@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import type { GitHubClient, PrMeta } from '@devdigest/shared';
+import type { GitHubClient, PrDetail, PrMeta } from '@devdigest/shared';
 import { PullSyncService } from '../src/modules/pulls/service.js';
-import type { PullDiffStats, PullMissingStats, PullRepoRef, PullStore } from '../src/modules/pulls/ports.js';
+import type {
+  PullDiffStats,
+  PullLookup,
+  PullMissingStats,
+  PullRepoRef,
+  PullStore,
+  StoredPull,
+} from '../src/modules/pulls/ports.js';
 import { DIFF_STATS_BACKFILL_LIMIT } from '../src/modules/pulls/constants.js';
 import { NotFoundError } from '../src/platform/errors.js';
 
@@ -51,6 +58,20 @@ class FakeStore implements PullStore {
   }
   async markPolled(repoId: string, at: Date) {
     this.polled.push({ repoId, at });
+  }
+  stored = new Map<string, StoredPull>();
+  saved: Array<{ prId: string; detail: PrDetail }> = [];
+  saveError?: Error;
+  async findLookup(_ws: string, prId: string): Promise<PullLookup | undefined> {
+    const found = this.stored.get(prId);
+    return found && { repo: found.repo, headSha: found.detail.head_sha };
+  }
+  async findDetail(_ws: string, prId: string) {
+    return this.stored.get(prId);
+  }
+  async saveDetail(prId: string, detail: PrDetail) {
+    if (this.saveError) throw this.saveError;
+    this.saved.push({ prId, detail });
   }
 }
 
@@ -162,5 +183,86 @@ describe('PullSyncService', () => {
     expect(store.statsUpdates).toHaveLength(DIFF_STATS_BACKFILL_LIMIT - 1);
     expect(store.statsUpdates.map((u) => u.id)).not.toContain('p3');
     expect(log.warnings).toEqual(['PR diff-stat backfill skipped']);
+  });
+});
+
+describe('PullSyncService.refreshDetail', () => {
+  const detail = (headSha: string): PrDetail => ({
+    ...pr(5),
+    id: 'p5',
+    head_sha: headSha,
+    body: `body of ${headSha}`,
+    files: [{ path: `${headSha}.ts`, additions: 1, deletions: 0, patch: null }],
+    commits: [{ sha: headSha, message: 'm', author: 'a', committed_at: null }],
+  });
+
+  function storeWithPr() {
+    const store = new FakeStore();
+    store.stored.set('p5', { repo: REPO, detail: detail('old') });
+    return store;
+  }
+  const serving = (fresh: PrDetail) => async () =>
+    ({ getPullRequest: async () => fresh }) as unknown as GitHubClient;
+
+  it('saves what GitHub returns and serves it under the stored PR id', async () => {
+    const store = storeWithPr();
+    const svc = new PullSyncService({ pulls: store, github: serving({ ...detail('new'), id: undefined }) });
+    const out = await svc.refreshDetail('ws', 'p5', silentLog());
+    expect(out.source).toBe('github');
+    expect(out.detail).toMatchObject({ id: 'p5', head_sha: 'new', body: 'body of new' });
+    expect(store.saved.map((x) => [x.prId, x.detail.head_sha])).toEqual([['p5', 'new']]);
+  });
+
+  it('8/AC-7: without a GitHub token the stored PR is served and nothing is written', async () => {
+    const store = storeWithPr();
+    const svc = new PullSyncService({
+      pulls: store,
+      github: async () => {
+        throw new Error('GITHUB_TOKEN is not configured');
+      },
+    });
+    const out = await svc.refreshDetail('ws', 'p5', silentLog());
+    expect(out).toEqual({ detail: detail('old'), source: 'stored' });
+    expect(store.saved).toHaveLength(0);
+  });
+
+  it('8/AC-7: a GitHub error serves the stored PR and nothing is written', async () => {
+    const store = storeWithPr();
+    const svc = new PullSyncService({
+      pulls: store,
+      github: async () =>
+        ({
+          getPullRequest: async () => {
+            throw new Error('502 from GitHub');
+          },
+        }) as unknown as GitHubClient,
+    });
+    const out = await svc.refreshDetail('ws', 'p5', silentLog());
+    expect(out).toEqual({ detail: detail('old'), source: 'stored' });
+    expect(store.saved).toHaveLength(0);
+  });
+
+  it('a failed save serves the stored PR and logs no PR text from the error', async () => {
+    const store = storeWithPr();
+    store.saveError = new Error('insert failed, params: body of new');
+    const logged: unknown[] = [];
+    const svc = new PullSyncService({ pulls: store, github: serving(detail('new')) });
+    const out = await svc.refreshDetail('ws', 'p5', { warn: (obj, msg) => void logged.push([obj, msg]) });
+    expect(out).toEqual({ detail: detail('old'), source: 'stored' });
+    expect(logged).toHaveLength(1);
+    expect(JSON.stringify(logged)).not.toContain('body of new');
+  });
+
+  it('an unknown PR is NotFoundError and GitHub is not asked', async () => {
+    let asked = 0;
+    const svc = new PullSyncService({
+      pulls: new FakeStore(),
+      github: async () => {
+        asked++;
+        return fakeGitHub();
+      },
+    });
+    await expect(svc.refreshDetail('ws', 'nope', silentLog())).rejects.toBeInstanceOf(NotFoundError);
+    expect(asked).toBe(0);
   });
 });

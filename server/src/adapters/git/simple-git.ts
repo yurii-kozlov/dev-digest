@@ -1,7 +1,8 @@
 import { simpleGit, type SimpleGit } from 'simple-git';
 import { join, resolve, sep } from 'node:path';
-import { mkdir, readFile, access, rm, realpath } from 'node:fs/promises';
+import { mkdir, readFile, access, rm, rename, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import type {
   GitClient,
   RepoRef,
@@ -94,6 +95,12 @@ function isPlainSegment(s: string): boolean {
 }
 
 /**
+ * Marks an unfinished clone folder (`<repo>~clone-<uuid>`). GitHub names cannot
+ * contain `~`, so it never collides with a real `<owner>/<repo>`.
+ */
+const UNFINISHED_CLONE_MARK = '~clone-';
+
+/**
  * GitClient over simple-git. Repos clone to
  * `<cloneDir>/<owner>/<repo>`. We NEVER execute repo code — only git ops.
  *
@@ -107,6 +114,8 @@ function isPlainSegment(s: string): boolean {
  */
 export class SimpleGitClient implements GitClient {
   private readonly root: string;
+  /** Per destination: the last queued change to what sits at that path. */
+  private readonly destQueue = new Map<string, Promise<void>>();
 
   constructor(
     cloneDir: string,
@@ -178,6 +187,33 @@ export class SimpleGitClient implements GitClient {
     }
   }
 
+  /** Runs changes to one destination one at a time. */
+  private async withDest(dest: string, change: () => Promise<void>): Promise<void> {
+    const run = (this.destQueue.get(dest) ?? Promise.resolve()).catch(() => undefined).then(change);
+    this.destQueue.set(dest, run);
+    try {
+      await run;
+    } finally {
+      if (this.destQueue.get(dest) === run) this.destQueue.delete(dest);
+    }
+  }
+
+  /** Removes a folder without `.git`; a complete clone is left alone. */
+  private async removeUnfinished(dest: string): Promise<void> {
+    if (!(await this.exists(join(dest, '.git')))) await rm(dest, { recursive: true, force: true });
+  }
+
+  /**
+   * Moves a complete clone to `dest` in one rename. If another clone of the
+   * same repo got there first, that one is kept.
+   */
+  private async publish(unfinished: string, dest: string): Promise<void> {
+    await this.withDest(dest, async () => {
+      await this.removeUnfinished(dest);
+      if (!(await this.exists(dest))) await rename(unfinished, dest);
+    });
+  }
+
   async clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }> {
     const dest = this.clonePathFor(repo);
     await mkdir(join(this.root, repo.owner), { recursive: true });
@@ -187,9 +223,8 @@ export class SimpleGitClient implements GitClient {
       await (await this.netGit(dest)).fetch();
       return { path: dest };
     }
-    // A prior clone may have timed out mid-write, leaving a partial dir without
-    // a .git — git clone refuses a non-empty dest, so clear it first.
-    if (await this.exists(dest)) await rm(dest, { recursive: true, force: true });
+    // A partial dir without a .git would count as "cloned": clear it first.
+    await this.withDest(dest, () => this.removeUnfinished(dest));
     // `core.symlinks=false`: a symlink committed to the (untrusted) repo is
     // checked out as a small text file holding its target, not a live link
     // out of the clone (S6). Reads are containment-checked regardless, since
@@ -197,9 +232,19 @@ export class SimpleGitClient implements GitClient {
     const args: string[] = ['clone', '-c', 'core.symlinks=false'];
     if (opts?.depth) args.push('--depth', String(opts.depth));
     if (opts?.branch) args.push('--branch', opts.branch);
+    // SPEC-06 AC-13: clone next to `dest` and rename when complete, so a folder
+    // at `dest` always means a finished clone. The name is unique per call, so
+    // a folder left by a killed process never blocks a retry.
+    const unfinished = `${dest}${UNFINISHED_CLONE_MARK}${randomUUID()}`;
     // `--end-of-options`: the URL and destination can never be read as flags.
-    args.push('--end-of-options', url, dest);
-    await (await this.netGit(this.root)).raw(args);
+    args.push('--end-of-options', url, unfinished);
+    try {
+      await (await this.netGit(this.root)).raw(args);
+      await this.publish(unfinished, dest);
+    } finally {
+      // Gone already after a successful rename.
+      await rm(unfinished, { recursive: true, force: true });
+    }
     return { path: dest };
   }
 

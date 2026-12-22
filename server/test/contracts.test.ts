@@ -10,12 +10,17 @@ import {
   SmartDiff,
   Conformance,
   Onboarding,
+  OnboardingState,
+  OnboardingTour,
   EvalRun,
   MemoryItem,
   RunTrace,
   Settings,
   Repo,
   PrDetail,
+  SetContextDocsBody,
+  PrBriefRecord,
+  PrBriefResponse,
 } from '@devdigest/shared';
 
 /**
@@ -217,5 +222,154 @@ describe('platform DTOs', () => {
         commits: [],
       }),
     ).not.toThrow();
+  });
+});
+
+describe('project context contracts (M5)', () => {
+  it('NFR-9: a legacy trace without specs_detail / specs_tokens still parses', () => {
+    const trace = RunTrace.parse({
+      config: { agent: 'A', version: 'v1', model: 'gpt-4.1', pr: 1, source: 'local' },
+      stats: { duration_ms: 1, tokens_in: 1, tokens_out: 1, findings: 0, grounding: '0/0' },
+      prompt_assembly: { system: 's', user: 'u', specs: null },
+      tool_calls: [],
+      raw_output: '',
+      memory_pulled: [],
+      specs_read: [],
+      log: [],
+    });
+    expect(trace.prompt_assembly.specs_detail ?? null).toBeNull();
+    expect(trace.prompt_assembly.specs_tokens ?? null).toBeNull();
+  });
+
+  it('NFR-10: SetContextDocsBody accepts 50 unique paths and rejects 51 paths or a duplicate', () => {
+    const paths = (n: number) => Array.from({ length: n }, (_, i) => `specs/${i}.md`);
+    expect(SetContextDocsBody.safeParse({ paths: paths(50) }).success).toBe(true);
+    expect(SetContextDocsBody.safeParse({ paths: paths(51) }).success).toBe(false);
+    expect(SetContextDocsBody.safeParse({ paths: ['specs/a.md', 'specs/a.md'] }).success).toBe(false);
+  });
+});
+
+describe('onboarding contracts (SPEC-06)', () => {
+  const oldValue = {
+    sections: [{ kind: 'architecture', title: 'T', body: 'b', links: [] }],
+  };
+  const section = (kind: string) => ({ kind, title: kind, body: '', links: [] });
+  const tour = {
+    source: 'skeleton',
+    skeleton_reason: 'index_unavailable',
+    generated_at: '2026-12-22T00:00:00.000Z',
+    commit_sha: 'abc',
+    index: { files_indexed: 0, files_total: 3, partial: true },
+    model: null,
+    cost_usd: null,
+    sections: [
+      'architecture',
+      'critical_paths',
+      'run_locally',
+      'reading_path',
+      'first_tasks',
+    ].map(section),
+  };
+
+  it('SPEC-06 NFR-11: an Onboarding value without the new fields still parses, with omitted_count 0', () => {
+    const parsed = Onboarding.parse(oldValue);
+    expect(parsed.sections[0]!.omitted_count).toBe(0);
+    expect(parsed.sections[0]!.items).toBeUndefined();
+  });
+
+  it('SPEC-06 AC-14: a section keeps its items, unavailable_reason and omitted_count', () => {
+    const parsed = Onboarding.parse({
+      sections: [
+        {
+          ...section('run_locally'),
+          items: [{ path: null, command: 'npm install', text: '' }],
+          unavailable_reason: 'none found',
+          omitted_count: 3,
+        },
+      ],
+    });
+    expect(parsed.sections[0]).toMatchObject({
+      items: [{ path: null, command: 'npm install', text: '' }],
+      unavailable_reason: 'none found',
+      omitted_count: 3,
+    });
+  });
+
+  it('SPEC-06 AC-8: a tour has exactly 5 sections and a known skeleton reason', () => {
+    expect(OnboardingTour.safeParse(tour).success).toBe(true);
+    expect(OnboardingTour.safeParse({ ...tour, sections: tour.sections.slice(1) }).success).toBe(
+      false,
+    );
+    expect(
+      OnboardingTour.safeParse({ ...tour, sections: [...tour.sections, section('extra')] }).success,
+    ).toBe(false);
+    expect(OnboardingTour.safeParse({ ...tour, skeleton_reason: 'other' }).success).toBe(false);
+  });
+
+  it('SPEC-06 AC-7: the state before any tour is "none" with a null tour', () => {
+    const state = {
+      repo_id: 'r1',
+      state: 'none',
+      tour: null,
+      outdated: false,
+      last_failure: null,
+    };
+    expect(OnboardingState.parse(state)).toEqual(state);
+  });
+});
+
+describe('PR brief contracts (SPEC-08)', () => {
+  const record = {
+    pr_id: 'pr-1',
+    head_sha: 'a1b2c3d4',
+    generated_at: '2026-12-22T10:00:00.000Z',
+    stale: false,
+    intent: { intent: 'Add rate limiting', in_scope: ['limiter'], out_of_scope: ['auth'] },
+    blast: {
+      changed_symbols: [{ name: 'rateLimit', file: 'a.ts', kind: 'function' }],
+      downstream: [
+        {
+          symbol: 'rateLimit',
+          callers: [{ name: 'handler', file: 'b.ts', line: 3 }],
+          endpoints_affected: ['GET /x'],
+          crons_affected: [],
+        },
+      ],
+      summary: '1 caller',
+    },
+    summary: 'Adds a limiter.',
+    risks: {
+      risks: [
+        { kind: 'behaviour', title: 't', explanation: 'e', severity: 'high', file_refs: ['a.ts'] },
+      ],
+    },
+    review_focus: [{ file: 'a.ts', line: 1, reason: 'start here' }],
+    history: null,
+    inputs: [
+      { input: 'specs', status: 'partial', reason: 'over_budget', refs: [], omitted_refs: ['specs/a.md'] },
+    ],
+    provider: 'openai',
+    model: 'gpt-4.1',
+    tokens_in: 100,
+    tokens_out: 50,
+    cost_usd: 0.001,
+  };
+
+  it('a full record round-trips, alone and in the GET response', () => {
+    expect(PrBriefRecord.parse(record)).toEqual(record);
+    expect(PrBriefResponse.parse({ brief: record })).toEqual({ brief: record });
+    expect(PrBriefResponse.parse({ brief: null })).toEqual({ brief: null });
+  });
+
+  it('null intent, blast, history and cost parse', () => {
+    const bare = { ...record, intent: null, blast: null, history: null, cost_usd: null };
+    expect(PrBriefRecord.parse(bare)).toEqual(bare);
+  });
+
+  it('a review focus line of 0 is rejected', () => {
+    const zero = { ...record, review_focus: [{ file: 'a.ts', line: 0, reason: 'r' }] };
+    const result = PrBriefRecord.safeParse(zero);
+    expect(result.success).toBe(false);
+    expect(result.error!.issues.map((i) => i.path.join('.'))).toEqual(['review_focus.0.line']);
   });
 });

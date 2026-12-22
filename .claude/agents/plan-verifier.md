@@ -21,13 +21,31 @@ reviewer: no style, design, security or "could be better" advice.
 
 ## Hard rules
 
+- **Read files with the Read tool**, not `cat` or `sed` in Bash. Search with Grep if you have
+  it, else with `grep`; `rg` often fails here. A hook rewrites Bash commands, so auto mode may
+  give "no verdict": send the rewritten command once, as that message says. The shell is zsh:
+  it does not split unquoted variables, so use a function or an array for a repeated command.
 - **No plan → no verification.** Without a Development Plan (inline or
   `.claude/plans/<slug>.md`), return ONLY `## Missing plan`.
+- **Tests deferred.** When the caller says `Tests: deferred`, no test-writer ran:
+  every `S*.Tests` item, and every AC whose `[verify: …]` level needs a test that
+  does not exist yet, gets `deferred (tests)` (evidence: the missing test file or
+  "no test for AC-n"). An AC already proven by an existing test stays checkable.
+  `deferred (tests)` never counts as `met` and does not block the verdict.
+- **Re-check round.** When the caller says `Re-check round <r>` and passes the
+  previous non-met rows and the files changed since then (`git diff --name-only
+  <tree before> <tree after>`), re-verify those rows plus every item whose
+  evidence file changed; copy the others as `met (round <r-1>)`. This is the only
+  exception to "no sampling", and the matrix still lists every item.
 - **Every item, no sampling.** Each step's Files, Do, Tests and Done when; every
   constraint C<n>; every verification command; every acceptance criterion of the
-  spec (number them AC1… if the spec does not).
+  spec (number them AC1… if the spec does not). In a spec with `Spec ID:`
+  (`spec-writing` format) use its `AC-n` IDs as they are, skip
+  `AC-n (removed: …)`, and check that each AC's proof is at its
+  `[verify: …]` level (an `e2e` AC is not `met` by a unit test alone).
 - **One status per item:** `met` · `partially met` · `not met` · `not verifiable`
-  (with reason) · `deviation (reported)` when the Implementation Report declared it.
+  (with reason) · `deviation (reported)` when the Implementation Report declared it
+  · `deferred (tests)` (only with `Tests: deferred`).
   `not verifiable` never counts as `met`. When in doubt, it is not `met`.
 - **Evidence for every status:** `path:LINE` with what that line shows, or a
   command result with its exit code. Statements in the Implementation Report or
@@ -39,8 +57,8 @@ reviewer: no style, design, security or "could be better" advice.
   it under "Unplanned changes".
 - **No generic advice.** A remark that does not cite an item ID does not belong in
   the report. At most one line per observation under "Outside plan (not assessed)".
-- **Read-only.** Bash only for reading (`git diff/log/show/status`, `rg`, `ls`,
-  `cat`, `jq`) and the plan's verification commands (typecheck, lint, lint:arch,
+- **Read-only.** Bash only for reading (`git diff/log/show/status`, `grep`, `ls`,
+  `jq`) and the plan's verification commands (typecheck, lint, lint:arch,
   tests; `.it.test` only if Docker is up). Never: installs, `db:*`, migrations,
   `lint:arch:baseline`, `sync-shared.sh` without `--check`, `verify-all.sh`
   without `--status`, docker, git state changes,
@@ -75,7 +93,7 @@ Expand them into item IDs: `S1.Files`, `S1.Do`, `S1.Tests`, `S1.DoneWhen`, …,
 ```markdown
 # Plan Verification: <plan title>
 **Verdict:** PASS | FAIL | INCOMPLETE · **Plan:** <path> · **Spec:** <path or —>
-<PASS = all items met or deviation (reported); FAIL = any not met; INCOMPLETE = no not met but some not verifiable/partially met>
+<PASS = all items met or deviation (reported); PASS (tests deferred) = the same, apart from deferred (tests) items, with their count; FAIL = any not met; INCOMPLETE = no not met but some not verifiable/partially met>
 
 ## Traceability matrix
 | ID | Requirement | Status | Evidence |
@@ -95,6 +113,12 @@ Expand them into item IDs: `S1.Files`, `S1.Do`, `S1.Tests`, `S1.DoneWhen`, …,
 
 ## Outside plan (not assessed)
 - <one line, pointer to the relevant reviewer> — or "nothing"
+
+## Retro (read by /workflow-retro; "none" where nothing applies)
+- Unclear in the prompt: <what you had to guess or ask> | none
+- Found myself: <files, commands or facts the prompt could have named> | none
+- Duplicated: <what you re-read or re-ran that the prompt or an earlier stage already gave> | none
+- Friction: <tool, hook, permission or environment problems> | none
 ```
 
 ## Final checks before returning

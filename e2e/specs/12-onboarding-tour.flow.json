@@ -1,0 +1,12 @@
+{
+  "name": "SPEC-07 AC-12: Onboarding Tour explains a repo that is not cloned yet",
+  "description": "M5. From the seeded repo's PR list, goes sidebar 'Onboarding Tour' to /repos/<id>/onboarding. The demo repo has no working copy, so the page shows the 'Repo not cloned yet' message with its next action (Refresh repo). Read-only, no model call: does not click Refresh or Generate. Assumes a freshly-seeded DB — run via the hermetic stack (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Onboarding Tour", "click"], "label": "open Onboarding Tour from the sidebar" },
+    { "cmd": ["wait", "--url", "/onboarding"], "label": "onboarding tour route reached" },
+    { "cmd": ["wait", "--text", "Repo not cloned yet"], "label": "not-cloned message names the cause" },
+    { "cmd": ["wait", "--text", "Refresh repo"], "label": "the next action is offered" }
+  ]
+}

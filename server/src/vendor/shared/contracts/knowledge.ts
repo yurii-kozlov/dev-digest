@@ -32,12 +32,31 @@ export const OnboardingLink = z.object({
 });
 export type OnboardingLink = z.infer<typeof OnboardingLink>;
 
+export const OnboardingSectionKind = z.enum([
+  'architecture',
+  'critical_paths',
+  'run_locally',
+  'reading_path',
+  'first_tasks',
+]);
+export type OnboardingSectionKind = z.infer<typeof OnboardingSectionKind>;
+
+export const OnboardingItem = z.object({
+  path: z.string().nullable(), // repo-relative
+  command: z.string().nullable(),
+  text: z.string(), // plain text, may be empty
+});
+export type OnboardingItem = z.infer<typeof OnboardingItem>;
+
 export const OnboardingSection = z.object({
   kind: z.string(),
   title: z.string(),
   body: z.string(), // markdown
   diagram: z.string().nullish(), // mermaid
   links: z.array(OnboardingLink),
+  items: z.array(OnboardingItem).optional(), // ordered
+  unavailable_reason: z.string().nullish(),
+  omitted_count: z.number().int().nonnegative().default(0), // items left out by a limit
 });
 export type OnboardingSection = z.infer<typeof OnboardingSection>;
 
@@ -45,6 +64,49 @@ export const Onboarding = z.object({
   sections: z.array(OnboardingSection),
 });
 export type Onboarding = z.infer<typeof Onboarding>;
+
+export const OnboardingSkeletonReason = z.enum([
+  'index_unavailable',
+  'no_supported_files', // the working copy has no TypeScript or JavaScript file
+  'llm_not_configured',
+  'llm_failed',
+  'llm_timeout',
+  'llm_invalid_output',
+]);
+export type OnboardingSkeletonReason = z.infer<typeof OnboardingSkeletonReason>;
+
+export const OnboardingTour = z.object({
+  source: z.enum(['ai', 'skeleton']),
+  skeleton_reason: OnboardingSkeletonReason.nullable(),
+  generated_at: z.string(), // ISO 8601
+  commit_sha: z.string(),
+  index: z.object({
+    files_indexed: z.number().int().nonnegative(),
+    files_total: z.number().int().nonnegative(),
+    partial: z.boolean(),
+  }),
+  model: z.string().nullable(),
+  cost_usd: z.number().nullable(),
+  /** Exactly five, in the order of `OnboardingSectionKind`. */
+  sections: z.array(OnboardingSection).length(5),
+});
+export type OnboardingTour = z.infer<typeof OnboardingTour>;
+
+export const OnboardingState = z.object({
+  repo_id: z.string(),
+  state: z.enum(['none', 'generating', 'ready']),
+  /** While `generating`: the previously stored tour, or null. */
+  tour: OnboardingTour.nullable(),
+  outdated: z.boolean(),
+  /** Set only while an AI tour was kept after a failed generation. */
+  last_failure: z
+    .object({
+      reason: OnboardingSkeletonReason,
+      failed_at: z.string(), // ISO 8601
+    })
+    .nullable(),
+});
+export type OnboardingState = z.infer<typeof OnboardingState>;
 
 // ---- Eval ----
 export const EvalPerTrace = z.object({

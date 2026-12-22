@@ -7,7 +7,12 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrFile } from "@devdigest/shared";
-import { DiffViewer, type DiffCommentApi, type DiffFindingApi } from "@/components/diff-viewer";
+import {
+  DiffViewer,
+  type DiffCommentApi,
+  type DiffFindingApi,
+  type DiffViewTarget,
+} from "@/components/diff-viewer";
 import { ROLE_META, type SmartRole } from "../../constants";
 import { s } from "./styles";
 
@@ -17,16 +22,18 @@ export function RoleGroup({
   findingFiles,
   commenting,
   findings,
+  target,
 }: {
   role: SmartRole;
   files: PrFile[];
   findingFiles: number;
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
+  target?: DiffViewTarget;
 }) {
   const t = useTranslations("prReview");
   const meta = ROLE_META[role];
-  const [open, setOpen] = React.useState(meta.defaultOpen);
+  const [open, setOpen] = React.useState(() => meta.defaultOpen || files.some((f) => f.path === target?.path));
 
   return (
     <div style={s.wrap}>
@@ -46,7 +53,7 @@ export function RoleGroup({
       </button>
       {open && (
         <div style={s.body}>
-          <DiffViewer files={files} commenting={commenting} findings={findings} />
+          <DiffViewer files={files} commenting={commenting} findings={findings} target={target} />
         </div>
       )}
     </div>

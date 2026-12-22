@@ -8,12 +8,59 @@
   "noRisks": "No notable risks flagged.",
   "noHistory": "No prior PRs overlap these files.",
   "overlap": "{count} overlap",
-  "unavailable": "Brief not available yet.",
-  "unavailableHint": "Run a review or open the PR to compute it.",
   "why": {
     "title": "git-why",
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
-  }
+  },
+  "title": "PR Brief",
+  "emptyHint": "A brief sums up what the pull request does, what is risky and which lines to read first. Generating it calls a model once.",
+  "generate": "Generate brief",
+  "refresh": "Refresh brief",
+  "generating": "Generating the brief…",
+  "slow": "Generation can take up to 60 seconds.",
+  "ready": "Brief ready.",
+  "retry": "Retry",
+  "settings": "Open Settings",
+  "loadFailed": "Could not load the brief.",
+  "generateFailed": "Could not generate the brief.",
+  "outdated": "Outdated: the pull request has new commits.",
+  "cost": "Brief cost · tokens in→out",
+  "latestReview": "From the latest review",
+  "riskAreas": "Risk areas",
+  "severity": {
+    "high": "High severity",
+    "medium": "Medium severity",
+    "low": "Low severity"
+  },
+  "showExplanation": "Explanation of {title}",
+  "reviewFocus": "Review focus — read these first",
+  "noFocus": "No specific lines to start with.",
+  "inputs": {
+    "title": "Missing from this brief",
+    "omitted": "Left out:",
+    "name": {
+      "description": "Description",
+      "linked_issue": "Linked issue",
+      "intent": "Intent",
+      "blast_radius": "Blast radius",
+      "diff_stats": "Diff statistics",
+      "specs": "Attached specs"
+    },
+    "status": {
+      "partial": "partial",
+      "missing": "missing"
+    },
+    "reason": {
+      "not_generated": "It has not been generated yet.",
+      "outdated": "It comes from an older commit.",
+      "index_incomplete": "The repository index is incomplete.",
+      "none_attached": "No documents are attached to the enabled agents.",
+      "over_budget": "It did not fit within the model input limit.",
+      "empty": "It is empty.",
+      "unreadable": "It could not be read."
+    }
+  },
+  "fileNotInDiff": "File not in this PR's diff"
 }

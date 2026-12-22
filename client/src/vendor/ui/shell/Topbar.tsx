@@ -8,6 +8,7 @@ export function Topbar({ ctx, crumb = [] }: { ctx: ShellContext; crumb?: Crumb[]
   const Link = ctx.Link ?? DefaultLink;
   return (
     <header
+      className="app-topbar"
       style={{
         height: 52,
         flexShrink: 0,
@@ -19,7 +20,7 @@ export function Topbar({ ctx, crumb = [] }: { ctx: ShellContext; crumb?: Crumb[]
         padding: "0 24px",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+      <div className="app-crumbs" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         {crumb.map((c, i) => {
           const last = i === crumb.length - 1;
           const text = (
@@ -46,6 +47,7 @@ export function Topbar({ ctx, crumb = [] }: { ctx: ShellContext; crumb?: Crumb[]
         })}
       </div>
       <button
+        className="app-search"
         onClick={ctx.onOpenCommandPalette}
         style={{
           marginLeft: "auto",
@@ -62,8 +64,10 @@ export function Topbar({ ctx, crumb = [] }: { ctx: ShellContext; crumb?: Crumb[]
         }}
       >
         <Icon.Search size={14} />
-        <span style={{ flex: 1, textAlign: "left" }}>Search or jump to…</span>
-        <Kbd>⌘K</Kbd>
+        <span className="app-search-label" style={{ flex: 1, textAlign: "left" }}>Search or jump to…</span>
+        <span className="app-search-kbd">
+          <Kbd>⌘K</Kbd>
+        </span>
       </button>
       {ctx.onToggleTheme && (
         <IconBtn

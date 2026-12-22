@@ -1,0 +1,18 @@
+{
+  "name": "SPEC-07 NFR-4: V-1: Onboarding Tour is usable in a 320 px wide window",
+  "description": "M5. Reaches the seeded repo's tour page at desktop width (the repo id is not fixed), then narrows the window to 320 px and reloads. The main content must be at least 288 px wide, nothing may scroll horizontally and 'Refresh repo' must be visible and uncovered. Does not look at how the sidebar is hidden or moved. Read-only: does not click Refresh. Assumes a freshly-seeded DB — run via the hermetic stack (see e2e/README.md). Restores the desktop viewport for the shared browser session.",
+  "steps": [
+    { "cmd": ["set", "viewport", "1280", "720"], "label": "desktop viewport" },
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Onboarding Tour", "click"], "label": "open Onboarding Tour from the sidebar" },
+    { "cmd": ["wait", "--url", "/onboarding"], "label": "onboarding tour route reached" },
+    { "cmd": ["set", "viewport", "320", "700"], "label": "narrow the window to 320 px" },
+    { "cmd": ["reload"], "label": "load the tour page at 320 px" },
+    { "cmd": ["wait", "--text", "Refresh repo"], "label": "the not-cloned state has rendered" },
+    { "cmd": ["wait", "--fn", "window.innerWidth === 320 && document.querySelector('main').getBoundingClientRect().width >= 288"], "label": "main content is at least 288 px wide" },
+    { "cmd": ["wait", "--fn", "[document.documentElement, document.body, document.querySelector('main')].every((el) => el.scrollWidth <= el.clientWidth)"], "label": "no horizontal scrolling" },
+    { "cmd": ["wait", "--fn", "(() => { const b = [...document.querySelectorAll('button')].find((el) => el.textContent.trim() === 'Refresh repo'); if (!b) return false; b.scrollIntoView({ block: 'center', inline: 'nearest' }); const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth && b.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()"], "label": "'Refresh repo' is visible" },
+    { "cmd": ["set", "viewport", "1280", "720"], "label": "restore the desktop viewport" }
+  ]
+}

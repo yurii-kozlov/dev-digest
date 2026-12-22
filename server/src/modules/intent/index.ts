@@ -10,6 +10,7 @@ import { IntentService } from './application/intent.service.js';
 import type { IntentClassifierLlm, IntentSourceFetcher } from './application/ports.js';
 
 export { IntentService } from './application/intent.service.js';
+export { extractLinkRefs, type LinkRef } from './domain/links.js';
 
 /** Build the intent use cases from the composition root. */
 export function createIntentService(container: Container): IntentService {

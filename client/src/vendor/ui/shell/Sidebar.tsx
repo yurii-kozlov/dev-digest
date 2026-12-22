@@ -10,6 +10,7 @@ export function Sidebar({ ctx }: { ctx: ShellContext }) {
   const Link = ctx.Link ?? DefaultLink;
   return (
     <aside
+      className="app-sidebar"
       style={{
         width: 264,
         flexShrink: 0,
@@ -41,10 +42,11 @@ export function Sidebar({ ctx }: { ctx: ShellContext }) {
         </div>
       </Link>
       <RepoSwitcher ctx={ctx} />
-      <div style={{ overflowY: "auto", flex: 1, margin: "5px -5px 0", padding: "0 5px" }}>
+      <div className="app-sidebar-nav" style={{ overflowY: "auto", flex: 1, margin: "5px -5px 0", padding: "0 5px" }}>
         {NAV.map((grp, gi) => (
-          <div key={gi} style={{ marginBottom: 16 }}>
+          <div key={gi} className="app-nav-group" style={{ marginBottom: 16 }}>
             <div
+              className="app-nav-heading"
               style={{
                 fontSize: 12,
                 fontWeight: 700,

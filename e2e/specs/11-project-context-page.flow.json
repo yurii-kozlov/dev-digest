@@ -1,0 +1,12 @@
+{
+  "name": "Project Context page explains a repo that is not cloned yet",
+  "description": "M5. From the seeded repo's PR list, goes sidebar 'Project Context' to /repos/<id>/context. The demo repo has no working copy, so the page shows the 'Repo not cloned yet' state with the next action (Refresh repo). Read-only: does not click Refresh. Assumes a freshly-seeded DB — run via the hermetic stack (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Project Context", "click"], "label": "open Project Context from the sidebar" },
+    { "cmd": ["wait", "--url", "/context"], "label": "context route reached" },
+    { "cmd": ["wait", "--text", "Repo not cloned yet"], "label": "not-cloned state renders" },
+    { "cmd": ["wait", "--text", "Refresh repo"], "label": "the next action is offered" }
+  ]
+}

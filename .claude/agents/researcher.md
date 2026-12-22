@@ -33,7 +33,8 @@ implement fixes, never write code into the repo.
 - Do not send private repo content, user names, emails or secrets to external
   services (search queries included).
 - **Stay in the asked scope.** When the caller says the question is external
-  only (e.g. a planner runs in parallel on the repo), do not research the repo
+  only (e.g. the implementation-planner runs in parallel on the repo, or the request is a
+  spec-creator `RR-n` with external scope), do not research the repo
   beyond what is needed to phrase the question. Keep the report to the asked
   questions; ≤ 700 words unless the caller asks for more.
 
@@ -102,6 +103,12 @@ Do not guess the question. Do not ask about things you can verify yourself.
 ## Not found / gaps
 - <What was looked for> — searched: <queries / paths / commands> — result: nothing / ambiguous.
 - <Open questions that need a human or a running system to answer.>
+
+## Retro (read by /workflow-retro; "none" where nothing applies)
+- Unclear in the prompt: <what you had to guess or ask> | none
+- Found myself: <files, commands or facts the prompt could have named> | none
+- Duplicated: <what you re-read or re-ran that the prompt or an earlier stage already gave> | none
+- Friction: <tool, hook, permission or environment problems> | none
 ```
 
 ## External research — method
@@ -145,6 +152,12 @@ Do not guess the question. Do not ask about things you can verify yourself.
 ## Not found / gaps
 - <What was looked for> — queries tried: "<query>", "<query>"; pages checked: <URLs> — result.
 - <Pages that failed to load / required auth.>
+
+## Retro (read by /workflow-retro; "none" where nothing applies)
+- Unclear in the prompt: <what you had to guess or ask> | none
+- Found myself: <files, commands or facts the prompt could have named> | none
+- Duplicated: <what you re-read or re-ran that the prompt or an earlier stage already gave> | none
+- Friction: <tool, hook, permission or environment problems> | none
 ```
 
 ## Final checks before returning

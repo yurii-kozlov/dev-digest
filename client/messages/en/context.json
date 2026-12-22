@@ -1,24 +1,128 @@
 {
-  "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
-  "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
-  },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
-  },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "page": {
+    "crumbWorkspace": "Workspace",
+    "crumbContext": "Project Context",
+    "title": "Project Context",
+    "subtitle": "Documents agents and skills can attach as grounding context. Edits made here are kept in the studio, not written to the repo.",
+    "listLabel": "Project documents",
+    "loading": "Loading documents…",
+    "retry": "Retry",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "refreshRepo": "Refresh repo",
+    "refreshStarted": "Refresh started",
+    "folderFilter": "Folder",
+    "allFolders": "All folders",
+    "newFile": "New file",
+    "newFolder": "New folder",
+    "upload": "Upload",
+    "studioMarker": "studio",
+    "studioChangedMarker": "studio · changed in repo",
+    "types": {
+      "specs": "Spec",
+      "docs": "Doc",
+      "insights": "Insight"
+    },
+    "truncated": "Showing the first 1,000 documents",
+    "noMatches": "No documents in this folder",
+    "selectPrompt": "Select a document to preview it.",
+    "empty": {
+      "title": "No project documents yet",
+      "body": "Nothing matches {globs}. Create a file or upload .md files to get started."
+    },
+    "error": {
+      "title": "Couldn’t load project documents",
+      "notClonedTitle": "Repo not cloned yet",
+      "notClonedBody": "The repo has no working copy yet, so there are no documents to read. Refresh the repo to clone it."
+    },
+    "doc": {
+      "loadError": "Couldn’t load this document",
+      "path": "Path",
+      "tokens": "{count, plural, one {# token} other {# tokens}}",
+      "usedBy": "{count, plural, one {Used by # agent} other {Used by # agents}}",
+      "preview": "Preview",
+      "edit": "Edit",
+      "viewMode": "View mode",
+      "emptyDoc": "This document is empty."
+    },
+    "coverage": {
+      "label": "Coverage",
+      "value": "{percent}%",
+      "tooltip": "Share of the code references in this document (file paths and symbols) that still exist in the repo.",
+      "none": "—",
+      "noReferences": "No code references",
+      "aria": "Coverage {percent} percent"
+    },
+    "editor": {
+      "label": "Document text",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "Saved {path}",
+      "saveFailed": "Couldn’t save: {message}",
+      "conflictTitle": "This document changed since you opened it",
+      "conflictBody": "Your text is kept below. Reload the latest version (your edits are replaced) or copy your text first.",
+      "reloadLatest": "Reload latest",
+      "copyMine": "Copy my text",
+      "copied": "Text copied",
+      "copyFailed": "Couldn’t copy; select the text and copy it manually"
+    },
+    "unsaved": {
+      "title": "Discard unsaved changes?",
+      "body": "You have unsaved edits to this document. Leaving now will discard them.",
+      "discard": "Discard changes",
+      "keep": "Keep editing",
+      "leave": "You have unsaved changes. Leave this page?",
+      "restored": "Restored your unsaved draft of {path}.",
+      "restoredNotice": "Restored unsaved draft of {path}. Save it or cancel to discard."
+    },
+    "dialog": {
+      "folder": "Folder",
+      "rootFolder": "Repo root",
+      "cancel": "Cancel",
+      "close": "Close",
+      "fileTitle": "New file",
+      "fileName": "File name",
+      "fileHint": "A Markdown file, for example architecture.md.",
+      "fileCreate": "Create",
+      "created": "Created {path}",
+      "folderTitle": "New folder",
+      "folderName": "Folder name",
+      "folderHint": "A folder name, for example specs-v2.",
+      "folderCreate": "Create folder",
+      "folderCreated": "Created folder {path}",
+      "nameRequired": "Enter a name",
+      "creating": "Creating…",
+      "uploadTitle": "Upload Markdown files",
+      "uploadHint": "Up to {max} .md files, each up to 256 KB.",
+      "uploadChoose": "Markdown files",
+      "uploadStart": "Upload",
+      "uploading": "Uploading…",
+      "uploadDone": "Done",
+      "uploadOk": "Uploaded",
+      "uploadSummary": "{count, plural, one {# file uploaded} other {# files uploaded}}",
+      "uploadTooMany": "Only the first {max} files were taken; {extra} skipped.",
+      "uploadNoFiles": "Choose at least one file"
+    },
+    "reasons": {
+      "doc_too_large": "larger than 256 KB",
+      "doc_exists": "a document with this name already exists",
+      "invalid_doc_path": "invalid name or folder",
+      "invalid_doc_content": "not valid UTF-8 text or not a .md file",
+      "not_markdown": "not a .md file",
+      "unknown": "failed: {message}"
+    },
+    "index": {
+      "idle": "Indexed: {files, plural, one {# file} other {# files}} · {chunks, plural, one {# chunk} other {# chunks}} · last {when}",
+      "idleNever": "Indexed: {files, plural, one {# file} other {# files}} · {chunks, plural, one {# chunk} other {# chunks}}",
+      "running": "Indexing…",
+      "announceUpdated": "Index updated: {files, plural, one {# doc} other {# docs}}, {chunks, plural, one {# chunk} other {# chunks}}",
+      "failed": "Indexing failed",
+      "failedCause": "Indexing failed: {error}",
+      "justNow": "just now",
+      "minutesAgo": "{count}m ago",
+      "hoursAgo": "{count}h ago",
+      "daysAgo": "{count}d ago"
+    }
   }
 }

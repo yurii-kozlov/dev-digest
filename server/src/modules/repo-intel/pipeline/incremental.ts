@@ -36,6 +36,7 @@ import type {
 } from '../repository.js';
 import type { IndexResult, IndexStatus } from '../types.js';
 import { runFullIndex, type IndexPayload } from './full.js';
+import { needsRebuild } from '../domain/graph-state.js';
 import { walkClone } from './walk.js';
 import { computeFileRank } from './rank.js';
 import { renderRepoMap } from './repo-map.js';
@@ -53,6 +54,7 @@ export async function runIncremental(
   container: Container,
   repository: RepoIntelRepository,
   payload: IndexPayload,
+  opts: { rebuildUnusable?: boolean } = {},
 ): Promise<IndexResult> {
   const startedAt = Date.now();
   const repoId = payload.repoId;
@@ -76,6 +78,12 @@ export async function runIncremental(
   //     bumps whenever the parser/schema changes shape; mixing rows from two
   //     versions would corrupt downstream consumers (step 1).
   if (!state || state.indexerVersion !== INDEXER_VERSION) {
+    return runFullIndex(container, repository, payload);
+  }
+
+  // A user-started resync also rebuilds an index that cannot be used, even when
+  // no supported file changed. Automatic refresh never asks for this.
+  if (opts.rebuildUnusable && needsRebuild(state)) {
     return runFullIndex(container, repository, payload);
   }
 
@@ -218,8 +226,13 @@ export async function runIncremental(
   let edgeRows: IndexerEdgeRow[] = [];
   try {
     const allFiles = (await walkClone(repo.clonePath)).files;
-    const edges = await container.depgraph.buildEdges(repo.clonePath, allFiles);
-    edgeRows = edges.map((e) => ({ fromFile: e.from, toFile: e.to }));
+    try {
+      const edges = await container.depgraph.buildEdges(repo.clonePath, allFiles);
+      edgeRows = edges.map((e) => ({ fromFile: e.from, toFile: e.to }));
+    } catch (err) {
+      // No edges: the rest still runs and ranks a flat graph.
+      graphFailed = asMessage(err);
+    }
     await repository.replaceEdges(repoId, edgeRows);
     // reset: a changed decl-file can invalidate a prior resolution.
     await repository.resolveReferences(repoId, { reset: true });
@@ -251,7 +264,7 @@ export async function runIncremental(
     referencesWritten: refsBuf.length,
     edgesWritten: edgeRows.length,
     hotnessAvailable: false,
-    ...(graphFailed ? { graphFailed } : {}),
+    ...(graphFailed ? { graphFailed } : { graphBuilt: true }),
     parseDegraded,
     durationMs: Date.now() - startedAt,
   };
