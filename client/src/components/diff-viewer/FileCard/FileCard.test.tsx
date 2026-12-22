@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord, PrFile } from "@devdigest/shared";
@@ -121,5 +121,75 @@ describe("FileCard findings", () => {
     expect(screen.queryByTestId("file-finding-dot")).not.toBeInTheDocument();
     expect(screen.queryByText("blocker")).not.toBeInTheDocument();
     expect(screen.queryByText(/outside this diff/)).not.toBeInTheDocument();
+  });
+});
+
+describe("FileCard target", () => {
+  const scroll = vi.fn();
+  const onRevealed = vi.fn();
+  beforeEach(() => {
+    scroll.mockReset();
+    onRevealed.mockReset();
+    Element.prototype.scrollIntoView = scroll;
+  });
+  afterEach(() => {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  const big: PrFile = { ...FILE, additions: 300 };
+  const renderTargetCard = (path: string, line: number | null, reveal = true, findings?: DiffFindingApi) =>
+    render(
+      <NextIntlClientProvider locale="en" messages={{ shell }}>
+        <FileCard file={big} findings={findings} target={{ path, line, reveal, onRevealed }} />
+      </NextIntlClientProvider>,
+    );
+  const currentLine = () => document.querySelector('[aria-current="location"]');
+
+  it("AC-8 AC-9: opens a large target file, highlights the new-side line and reveals it", () => {
+    renderTargetCard(FILE.path, 2);
+    const card = screen.getByRole("group", { name: FILE.path });
+    expect(card).toHaveAttribute("tabindex", "-1");
+    expect(card).toHaveFocus();
+    expect(currentLine()).toHaveTextContent("const b = 3;");
+    expect(currentLine()).not.toHaveTextContent("const b = 2;");
+    expect(scroll.mock.instances).toEqual([currentLine()]);
+    expect(scroll).toHaveBeenCalledWith({ block: "center" });
+    expect(onRevealed).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC-9: keeps the finding label on the highlighted line", () => {
+    renderTargetCard(FILE.path, 2, true, api([finding("f1", "CRITICAL", 2)]));
+    expect(within(currentLine() as HTMLElement).getByText("blocker")).toBeInTheDocument();
+  });
+
+  it("AC-9 B-2: highlights and reveals the added line, not the no-newline marker before it", () => {
+    const marker = "\\ No newline at end of file";
+    const patch = `@@ -1 +1 @@\n-old\n${marker}\n+new\n${marker}`;
+    render(
+      <NextIntlClientProvider locale="en" messages={{ shell }}>
+        <FileCard file={{ ...FILE, patch }} target={{ path: FILE.path, line: 1, reveal: true, onRevealed }} />
+      </NextIntlClientProvider>,
+    );
+    const row = currentLine() as HTMLElement;
+    // exact match: the marker's own text also contains "new"
+    expect(within(row).getByText("new")).toBeInTheDocument();
+    expect(row).not.toHaveTextContent("No newline");
+    expect(scroll.mock.instances).toEqual([row]);
+  });
+
+  it("AC-8: once revealed, shows the target without scrolling or taking focus", () => {
+    renderTargetCard(FILE.path, 2, false);
+    expect(currentLine()).toHaveTextContent("const b = 3;");
+    expect(scroll).not.toHaveBeenCalled();
+    expect(onRevealed).not.toHaveBeenCalled();
+    expect(screen.getByRole("group", { name: FILE.path })).not.toHaveFocus();
+  });
+
+  it("NFR-6: a target in another file leaves this card as it was", () => {
+    renderTargetCard("src/other.ts", 2);
+    expect(screen.queryByText("const b = 3;")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(onRevealed).not.toHaveBeenCalled();
   });
 });

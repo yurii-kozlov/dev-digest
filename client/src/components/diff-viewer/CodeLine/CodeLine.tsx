@@ -20,6 +20,8 @@ export function CodeLine({
   commenting,
   findings,
   renderFinding,
+  highlighted,
+  rowRef,
 }: {
   ln: Line;
   path: string;
@@ -28,6 +30,9 @@ export function CodeLine({
   /** Review findings anchored to this line. */
   findings?: FindingRecord[];
   renderFinding?: (f: FindingRecord) => React.ReactNode;
+  /** The line a link points at. */
+  highlighted?: boolean;
+  rowRef?: React.Ref<HTMLDivElement>;
 }) {
   const t = useTranslations("shell");
   const [hover, setHover] = React.useState(false);
@@ -49,6 +54,8 @@ export function CodeLine({
   const worst = worstSeverity(lineFindings);
   const sev = worst ? SEV[worst as Severity] : undefined;
   const SevIcon = sev ? Icon[sev.icon] : null;
+  const rowStyle = sev ? { ...lineRowFor(ln.kind), ...findingStripeFor(sev.c) } : lineRowFor(ln.kind);
+  const lineNoStyle: React.CSSProperties = { ...s.lineNo, position: "relative" };
 
   return (
     <div
@@ -56,8 +63,12 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={sev ? { ...lineRowFor(ln.kind), ...findingStripeFor(sev.c) } : lineRowFor(ln.kind)}>
-        <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
+      <div
+        ref={rowRef}
+        aria-current={highlighted ? "location" : undefined}
+        style={highlighted ? { ...rowStyle, ...s.targetLine } : rowStyle}
+      >
+        <span className="mono tnum" style={highlighted ? { ...lineNoStyle, ...s.targetLineNo } : lineNoStyle}>
           {showAdd && target && (
             <button
               type="button"

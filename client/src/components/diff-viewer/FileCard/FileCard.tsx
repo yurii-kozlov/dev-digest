@@ -18,6 +18,7 @@ import {
   type DiffCommentApi,
 } from "../comments";
 import { partitionFindings, type DiffFindingApi } from "../findings";
+import type { DiffViewTarget } from "../target";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
@@ -48,16 +49,34 @@ export function FileCard({
   file,
   commenting,
   findings,
+  target,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
+  target?: DiffViewTarget;
 }) {
   const t = useTranslations("shell");
+  const isTarget = target?.path === file.path;
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    isTarget || (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+
+  const targetIndex =
+    isTarget && target.line != null ? lines.findIndex((ln) => ln.newNo === target.line) : -1;
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const lineRef = React.useRef<HTMLDivElement>(null);
+  const reveal = isTarget && target.reveal;
+  const onRevealed = target?.onRevealed;
+  React.useEffect(() => {
+    if (!reveal) return;
+    const line = lineRef.current;
+    if (line) line.scrollIntoView({ block: "center" });
+    else cardRef.current?.scrollIntoView({ block: "start" });
+    cardRef.current?.focus({ preventScroll: true });
+    onRevealed?.();
+  }, [reveal, onRevealed]);
 
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
@@ -89,7 +108,11 @@ export function FileCard({
     : 0;
 
   return (
-    <div style={s.fileCard}>
+    <div
+      ref={cardRef}
+      style={isTarget ? { ...s.fileCard, ...s.targetFileCard } : s.fileCard}
+      {...(isTarget ? { tabIndex: -1, role: "group", "aria-label": file.path } : {})}
+    >
       <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
@@ -132,6 +155,8 @@ export function FileCard({
                 commenting={commenting}
                 findings={findingsForLine(ln, findingsMatched)}
                 renderFinding={showFindingCards ? findings?.renderFinding : undefined}
+                highlighted={i === targetIndex}
+                rowRef={i === targetIndex ? lineRef : undefined}
               />
             ))
           )}
