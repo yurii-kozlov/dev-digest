@@ -1,0 +1,13 @@
+{
+  "name": "SPEC-09 AC-1: PR Overview shows the PR Brief block before a brief exists",
+  "description": "M5. From PR #482, the Overview tab shows the PR Brief block with its explanation and the 'Generate brief' button. Read-only, no model call: does not click Generate brief. Assumes a freshly-seeded DB with no stored brief — run via the hermetic stack (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    { "cmd": ["wait", "--text", "A brief sums up what the pull request does"], "label": "the PR Brief block explains what a brief is" },
+    { "cmd": ["wait", "--text", "Generate brief"], "label": "the generate action is offered" }
+  ]
+}
