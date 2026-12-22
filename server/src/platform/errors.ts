@@ -63,6 +63,13 @@ export class ConfigError extends AppError {
   }
 }
 
+/** An unexpected failure, reported with a message that is safe to show. */
+export class InternalError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super('internal_error', message, 500, details);
+  }
+}
+
 /** The request clashes with existing state (e.g. a name already taken). */
 export class ConflictError extends AppError {
   constructor(message: string, details?: unknown) {

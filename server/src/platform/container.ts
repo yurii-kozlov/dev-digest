@@ -43,6 +43,7 @@ import { type DocFileSource, FsDocFileSource } from '../adapters/doc-files/index
 import { type ManifestParser, LibManifestParser } from '../adapters/manifests/index.js';
 import { OnboardingRepository } from '../modules/onboarding/infrastructure/onboarding.repository.js';
 import { RepoRepository } from '../modules/repos/index.js';
+import { BriefRepository } from '../modules/brief/infrastructure/brief.repository.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -109,6 +110,7 @@ export class Container {
   private _onboardingJobs?: JobRunner;
   private _projectContextRepo?: ProjectContextRepository;
   private _priceBook?: PriceBook;
+  private _briefRepo?: BriefRepository;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
     this.config = config;
@@ -153,6 +155,10 @@ export class Container {
 
   get intentRepo(): IntentRepository {
     return (this._intentRepo ??= new IntentRepository(this.db));
+  }
+
+  get briefRepo(): BriefRepository {
+    return (this._briefRepo ??= new BriefRepository(this.db));
   }
 
   get smartDiffRepo(): SmartDiffRepository {
