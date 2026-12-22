@@ -33,7 +33,7 @@ flowchart TD
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
+  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)<br/>overview: GET·POST /pulls/:id/brief · GET /pulls/:id/intent · POST .../intent/classify<br/>GET /pulls/:id/blast · /history · POST /repos/:id/resync<br/>diff: GET /pulls/:id/smart-diff"| API
   AGENTS -->|"/agents · /agents/:id"| API
   CONV -->|"/repos/:id/conventions(/extract) · PATCH·DELETE /conventions/:id · POST /skills"| API
   SETTINGS -->|"/settings · /providers"| API
@@ -43,6 +43,33 @@ flowchart TD
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated
 `_components/<Name>/` folders, each with its own `*.test.tsx`.
+
+## PR Brief
+
+The **Overview** tab of a pull request shows a brief: summary, risk areas (inside the Intent
+card) and "Review focus — read these first". How it is produced:
+[server README](../server/README.md#pr-brief-m5). Requirements:
+[SPEC-09](specs/M5-pr-brief.md).
+
+- Opening the page only reads the stored brief. **Generate brief** and refresh are one button,
+  and a running generation continues if you leave the tab.
+- The block marks an outdated brief, lists what was missing from it, shows its own cost and
+  model, and shows the latest review in a separate, labelled row.
+
+Code, under `src/app/repos/[repoId]/pulls/[number]/_components/`: `PrBriefCard/`,
+`RiskAreas/`, `ReviewFocus/`; data hooks: `src/lib/hooks/brief.ts`.
+
+### Linking to a place in Files changed
+
+`/repos/:repoId/pulls/:number?tab=diff&file=<path>&line=<n>` opens the file (also in a
+collapsed group or a large diff), scrolls to it and highlights the line. `line` is a line of
+the new version and is optional.
+
+- A line that is not in the shown diff, or is not a positive integer: the file is shown
+  without a highlight.
+- A file that is not in the PR: "File not in this PR's diff" with the path, above the diff.
+- Review focus and risk links add a history entry, so browser Back returns to Overview.
+  Switching tabs by hand drops `file` and `line`.
 
 ## Onboarding Tour
 

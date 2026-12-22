@@ -59,8 +59,8 @@ flowchart LR
 
 ## API map (starter)
 
-Each module owns its routes (`modules/<name>/routes.ts`; `project-context` and `onboarding`
-keep them in `http/routes.ts`). Grouped by domain:
+Each module owns its routes (`modules/<name>/routes.ts`; `project-context`, `onboarding` and
+`brief` keep them in `http/routes.ts`). Grouped by domain:
 
 ```mermaid
 flowchart TB
@@ -71,6 +71,7 @@ flowchart TB
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
+    brief["brief<br/>GET /pulls/:id/brief · POST /pulls/:id/brief"]
   end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id"]
@@ -341,6 +342,128 @@ Built from manifests only; nothing from the repo is executed. The rules are in
 | Reading path · critical paths · commands · first tasks | 8 · 6 · 12 · 5 (the rest is counted in `omitted_count`) |
 | Section body · item text | 4,000 · 200 characters |
 | Diagram | 12 nodes; a larger one is left out |
+
+## PR Brief (M5)
+
+A stored brief of one pull request: summary, risks and review focus (`file:line` to read
+first). Facts that already exist go into one structured model call, and only when a user asks.
+Module: `src/modules/brief/`; contracts: `PrBriefRecord` in
+`src/vendor/shared/contracts/brief.ts`. Requirements: [SPEC-08](specs/M5-pr-brief.md). Studio:
+[client README](../client/README.md#pr-brief).
+
+### Endpoints
+
+| Method and path | Success | Does | Errors |
+|---|---|---|---|
+| `GET /pulls/:id/brief` | 200 `{ brief: PrBriefRecord \| null }` | the stored brief; no model or GitHub call | 404 `not_found` |
+| `POST /pulls/:id/brief` (no body) | 200 `PrBriefRecord` | generates a brief and answers when it has finished | 404 `not_found` · 429 above 10 per minute · 500 `config_error` (no provider key), `internal_error` (unexpected failure) · 502 `external_service_error` (model failed, timed out or gave an invalid answer) |
+
+404 also covers a PR of another workspace.
+
+### A generation
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as brief service
+  participant P as pulls
+  participant F as stored facts
+  participant L as LLM
+  participant D as pr_brief table
+  C->>S: POST /pulls/:id/brief
+  S->>S: resolve model and provider key
+  S->>P: refreshDetail
+  P-->>S: PR from GitHub, or the stored one
+  S->>F: intent, blast radius, attached docs
+  F-->>S: facts (the linked issue may be read from GitHub)
+  S->>L: one structured request
+  L-->>S: summary, risks, review focus
+  S->>S: grounding
+  S->>D: insert or replace
+  S-->>C: 200 PrBriefRecord
+```
+
+The model is the one chosen for **Risk Brief** (`risk_brief`) in Settings. A generation never
+derives an intent, builds an index or runs a review, and there is no new environment variable.
+
+### What the model gets
+
+| Fact | Content |
+|---|---|
+| Pull request | number, title, description (first 4,000 characters) |
+| Linked issue | title and body of the first issue of the PR's own repo that the description refers to (4,000 characters) |
+| Intent | the stored intent, with its confidence and whether it is outdated |
+| Blast radius | its summary and up to 60 caller locations (`file:line`) |
+| Changed files | path, Smart Diff role, lines added and removed, changed line ranges |
+| Project documents | whole documents [attached](#project-context-m5) to the workspace's enabled agents and their enabled skills, agents by name, each path once |
+
+Every fact is wrapped as untrusted data; the system prompt is `src/prompts/brief.system.md`.
+**Never sent:** patch text (of a hunk header only the line numbers), review findings, and
+anything from an issue of another repo.
+
+The first request (instructions and response schema included) has a budget of 8,000 tokens.
+Above it, facts are cut in this order until it fits:
+
+1. caller locations;
+2. files, fewest changed lines first, down to the 30 with the most;
+3. attached documents, last first;
+4. the linked issue;
+5. the remaining files, fewest changed lines first;
+6. the description, from its end.
+
+The title, the intent and the blast radius summary are never cut. If they alone exceed the
+budget, the brief is still generated and the input log record is a warning.
+
+`inputs` in the record says how complete each fact was: `included`, `partial` or `missing`,
+with a reason and the documents or issue used and left out. A fact that cannot be read does
+not fail the generation.
+
+### Grounding
+
+Checked against all files of the PR and the whole blast radius, not the input after cutting:
+
+- A path must be a changed file or a caller's file (a `:line` or `:line-line` suffix is
+  removed). A risk without any such file is dropped.
+- A review focus line outside the file's changed ranges and caller lines moves to the nearest
+  one (the lower on a tie). A file with neither gives no item.
+- Duplicate `file:line` items are dropped. Then at most 6 risks and 6 items are kept, and long
+  texts are shortened (summary and explanation 600, reason 200, title and kind 120 characters).
+
+### Stored brief
+
+One brief per PR (`pr_brief.json`), replaced by the next successful generation. A failed one
+keeps it. It carries the head commit its facts were read at, and `stale` is `true` when the
+stored PR has another head commit. A new commit does not regenerate the brief, and a changed
+description, intent or document does not mark it. A stored value that does not match the
+contract reads as `brief: null`.
+
+A second `POST` for a PR whose generation is running gets the same result without another
+model call. This is held in memory (one API process), so a restart clears it.
+
+### PR refresh
+
+`GET /pulls/:id` and a generation use the same refresh (`PullSyncService.refreshDetail`). It
+reads the PR from GitHub and saves head commit, description, diff stats, files and commits in
+one transaction. A fetched detail with an older `updated_at` than the stored PR is not saved.
+Without a token, on a GitHub error or on a failed save, the stored PR is served.
+
+### Limits
+
+| Limit | Value |
+|---|---|
+| Whole generation / GitHub refresh / separate issue read | 60 s / 15 s / 8 s |
+| Model input, first request / output | 8,000 / 2,000 tokens |
+| Repair request | at most 1, its error message cut to 2,000 characters |
+
+- A refresh that takes over 15 s falls back to the stored PR.
+- OpenAI reasoning models (`gpt-5`, `o1`, `o3`, `o4`) spend hidden reasoning tokens from the
+  same 2,000, so they may return no brief (502). This is derived from the code and was not
+  tried with a real model. The default, `gpt-4.1`, is not one of them.
+- The seeded PR #482 has no patch text and the seeded repo has no index, so its brief has no
+  review focus items.
+- Each generation logs `prompt: assembled` (section names, sources, sizes) and
+  `brief: generation done` or `failed` (requests, tokens, cost, duration, dropped counts,
+  cause), without PR text, documents or model output.
 
 ## Testing
 

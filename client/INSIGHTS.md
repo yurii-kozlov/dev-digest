@@ -23,6 +23,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-11-21 · RunHistory cost-line test failed on "9 119 tok" · RTL getByText normalizer collapses the thin-space ( ) thousands separator from formatTokenCount to a plain space — assert "9 119 tok", not the raw char · `client/src/lib/format-cost.ts formatTokenCount`
 - 2026-12-04 · `Type "Pencil" is not assignable to IconName` · icons.tsx imports more lucide icons than the `Icon` registry exposes; only registry keys are valid IconName — use `Edit` for a pencil, or add the key to the registry · `client/src/vendor/ui/icons.tsx Icon`
 - 2026-12-09 · component tests needed click/typing · `@testing-library/user-event` is not installed in client — use `fireEvent` (as FindingCard/SeverityFilter tests do); adding the dep needs approval · `client/package.json`
+- 2026-12-22 · a page test clicked a Next Link and the address did not change · next/link cannot navigate in jsdom without the Next runtime —
+  mock it with a plain anchor that calls the fake router, as this test does · `client/src/app/repos/[repoId]/pulls/[number]/page.test.tsx`
 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->

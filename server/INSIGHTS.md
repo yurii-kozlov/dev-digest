@@ -24,6 +24,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
   give each run an in-memory token and re-check it before every write (supersedes 2026-12-21) · `server/src/platform/resilience.ts defaultIsRetryable`
 - 2026-12-22 · index jobs waiting for their repo blocked clones and timed out · waiting inside a JobRunner handler uses up a slot and the time limit —
   wait in the `turn` gate of `register` instead, which takes a slot only when the turn is free · `server/src/platform/jobs.ts JobRunner.register`
+- 2026-12-22 · an LLM call kept running after its time limit · `withTimeout` only stops waiting, it does not cancel the promise, so the provider may still bill the request —
+  pass an AbortSignal with the deadline when the work itself must stop · `server/src/platform/resilience.ts withTimeout`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
@@ -46,6 +48,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
   set the feature model in Settings (e.g. openrouter deepseek/deepseek-v4-flash) before testing an LLM feature locally · `server/src/vendor/shared/contracts/platform.ts FEATURE_MODELS`
 - 2026-12-21 · one unreadable file made the doc list 500, and a partial list pruned the index · `rg --files` / `rg -o` exit 2 when some entries are unreadable but stdout still has the rest —
   use err.stdout and return a `complete` flag so callers never prune from a partial (or empty exit-2) listing · `server/src/adapters/doc-files/index.ts FsDocFileSource.listFiles`
+- 2026-12-22 · one line of 4,000 `─` in a PR text froze the API for 10+ s, and `<|endoftext|>` made encode throw · js-tiktoken is quadratic on an unbroken run and rejects special tokens —
+  count author text only through the Tokenizer adapter, which splits long runs and passes `encode(text, [], [])` · `server/src/adapters/tokenizer/index.ts splitLongRuns`
 
 ## Recurring Errors & Fixes
 <!-- Start with the exact error text in backticks, then the cause and the fix. -->
@@ -63,3 +67,4 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->
 - 2026-12-09 · Smart Diff takes findings from the single newest review, but a multi-agent run writes one review per agent — on PR #482 the newest review has 0 findings while older ones have 5, so the diff shows no markers · consider "all reviews of the latest run batch" (no batch id today) · `server/src/modules/reviews/repository/review.repo.ts latestReviewFindingAnchors`
+- 2026-12-22 · Known bug, not fixed: parseUnifiedDiff counts the `\ No newline at end of file` marker as a line, so an agent finding one line past the end can pass grounding (client parsePatch is fixed) · `server/src/adapters/git/diff-parser.ts`
