@@ -36,6 +36,21 @@ export interface RunProjectContext {
 
 type Resolved = { path: string; content?: string; status: ProjectContextDetail['status']; tokens: number };
 
+/** An agent whose attached documents are collected, with its enabled skills in link order. */
+export interface AttachedDocsAgent {
+  id: string;
+  name: string;
+  skills: readonly { id: string; name: string }[];
+}
+
+/** A document attached to some agent; `content` is empty unless `status` is `included`. */
+export interface AttachedDoc {
+  path: string;
+  status: ProjectContextDetail['status'];
+  content: string;
+  tokens: number;
+}
+
 /**
  * Resolve the effective project docs of one run (SPEC-01 AC-11..AC-15): the
  * default-branch working copy with the studio overlay on top, never the PR head.
@@ -92,6 +107,38 @@ export class RunContextService {
       `project context: ${docs.length} doc(s) included, ${total} token(s)` +
       (skipped.length > 0 ? `; skipped ${skipped.join(', ')}` : '');
     return { docs, detail, specsRead: docs.map((d) => d.path), tokens: total, logLine };
+  }
+
+  /**
+   * The documents attached to any of `agents`, each path once: agents by name,
+   * then each agent's effective order. No budget is applied.
+   */
+  async resolveAttached(
+    workspaceId: string,
+    repoId: string,
+    agents: readonly AttachedDocsAgent[],
+  ): Promise<AttachedDoc[]> {
+    const { links } = this.deps;
+    const ordered = [...agents].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    const skillIds = [...new Set(ordered.flatMap((a) => a.skills.map((s) => s.id)))];
+    const [agentPaths, bySkill] = await Promise.all([
+      Promise.all(ordered.map((a) => links.agentLinks(workspaceId, a.id))),
+      skillIds.length > 0 ? links.linksForSkills(workspaceId, skillIds) : Promise.resolve(new Map<string, string[]>()),
+    ]);
+    const paths = new Set(
+      ordered.flatMap((agent, i) =>
+        orderEffectiveDocs(
+          agentPaths[i]!,
+          agent.skills.map((s) => ({ name: s.name, paths: bySkill.get(s.id) ?? [] })),
+        ).map((d) => d.path),
+      ),
+    );
+    if (paths.size === 0) return [];
+
+    const repo = await this.deps.repos.findRepo(workspaceId, repoId).catch(() => undefined);
+    const root = repo?.clonePath ?? null;
+    const resolved = await Promise.all([...paths].map((path) => this.read(workspaceId, repoId, root, path)));
+    return resolved.map(({ path, status, content, tokens }) => ({ path, status, content: content ?? '', tokens }));
   }
 
   private async read(workspaceId: string, repoId: string, root: string | null, path: string): Promise<Resolved> {

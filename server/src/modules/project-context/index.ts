@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto';
 import type { Container } from '../../platform/container.js';
 import { CatalogService } from './application/catalog.service.js';
 import { LinksService } from './application/links.service.js';
-import { RunContextService, type RunProjectContext } from './application/run-context.service.js';
+import {
+  RunContextService,
+  type AttachedDoc,
+  type AttachedDocsAgent,
+  type RunProjectContext,
+} from './application/run-context.service.js';
 import { DocIndexer, type IndexJobPayload, type IndexLog } from './application/indexer.js';
 import { ConfigError } from '../../platform/errors.js';
 import { INDEX_JOB_KIND } from './domain/constants.js';
@@ -99,7 +104,23 @@ export async function requestDocIndex(container: Container, payload: IndexJobPay
   await container.jobs.enqueue(payload.workspaceId, INDEX_JOB_KIND, payload);
 }
 
-export type { RunProjectContext } from './application/run-context.service.js';
+export type {
+  AttachedDoc,
+  AttachedDocsAgent,
+  RunProjectContext,
+} from './application/run-context.service.js';
+
+function createRunContextService(container: Container): RunContextService {
+  const store = container.projectContextRepo;
+  return new RunContextService({
+    repos: store,
+    studio: store,
+    links: store,
+    files: container.docFiles,
+    tokens: container.tokenizer,
+    isDocPath: container.config.projectContext.isDocPath,
+  });
+}
 
 /**
  * Resolve the project docs a run injects (default-branch working copy plus
@@ -114,18 +135,22 @@ export async function resolveRunProjectContext(
     skills: readonly { id: string; name: string }[];
   },
 ): Promise<RunProjectContext> {
-  const store = container.projectContextRepo;
-  const service = new RunContextService({
-    repos: store,
-    studio: store,
-    links: store,
-    files: container.docFiles,
-    tokens: container.tokenizer,
-    isDocPath: container.config.projectContext.isDocPath,
-  });
+  const service = createRunContextService(container);
   try {
     return await service.resolve(input.workspaceId, input.repoId, input.agentId, input.skills);
   } catch {
     return { docs: [], detail: [], specsRead: [], tokens: 0, logLine: '' };
   }
+}
+
+/**
+ * The documents attached to any of the given agents (default-branch working copy
+ * plus studio overlay), each path once. A document read failure is a per-doc
+ * status; a failed link lookup throws.
+ */
+export function resolveAttachedDocs(
+  container: Container,
+  input: { workspaceId: string; repoId: string; agents: readonly AttachedDocsAgent[] },
+): Promise<AttachedDoc[]> {
+  return createRunContextService(container).resolveAttached(input.workspaceId, input.repoId, input.agents);
 }
