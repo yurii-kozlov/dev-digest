@@ -8,7 +8,7 @@ import type {
   StructuredResult,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
-import { toJsonSchema, parseWithRepair } from '@devdigest/reviewer-core';
+import { toJsonSchema, parseWithRepair, capRepairMessage } from '@devdigest/reviewer-core';
 import { estimateCost } from './pricing.js';
 import { InvalidModelOutputError } from '../../platform/errors.js';
 
@@ -130,7 +130,10 @@ export class OpenAIProvider implements LLMProvider {
       }
       // reprompt-on-error
       messages.push({ role: 'assistant', content: lastRaw });
-      messages.push({ role: 'user', content: parsed.repromptMessage });
+      messages.push({
+        role: 'user',
+        content: capRepairMessage(parsed.repromptMessage, req.maxRepairChars),
+      });
     }
 
     throw new InvalidModelOutputError(

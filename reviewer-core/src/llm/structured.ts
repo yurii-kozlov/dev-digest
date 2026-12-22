@@ -85,6 +85,11 @@ export function parseWithRepair<T>(schema: z.ZodType<T>, raw: string): ParseResu
   };
 }
 
+/** Applies `StructuredRequest.maxRepairChars` to a repair message; unset → unchanged. */
+export function capRepairMessage(message: string, maxChars?: number): string {
+  return maxChars === undefined ? message : message.slice(0, maxChars);
+}
+
 /** What a provider knows when the output stayed invalid after every attempt. */
 export interface StructuredOutputInfo {
   model: string;

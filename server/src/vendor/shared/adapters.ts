@@ -61,6 +61,11 @@ export interface StructuredRequest<T> {
   maxTokens?: number;
   timeoutMs?: number;
   maxRetries?: number;
+  /**
+   * Caps the length (characters) of the repair message sent back after an invalid
+   * answer, so a repair request has a bounded size. Unset → sent in full.
+   */
+  maxRepairChars?: number;
   /** Aborts the in-flight request; no further request (repair or retry) is sent. */
   signal?: AbortSignal;
   /**

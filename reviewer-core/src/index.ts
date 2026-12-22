@@ -32,6 +32,7 @@ export {
   toJsonSchema,
   extractJson,
   parseWithRepair,
+  capRepairMessage,
   StructuredOutputError,
   isStructuredOutputError,
   type JsonSchema,

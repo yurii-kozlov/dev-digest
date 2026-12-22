@@ -7,7 +7,12 @@ import type {
   StructuredRequest,
   StructuredResult,
 } from '@devdigest/shared';
-import { toJsonSchema, parseWithRepair, StructuredOutputError } from './structured.js';
+import {
+  toJsonSchema,
+  parseWithRepair,
+  capRepairMessage,
+  StructuredOutputError,
+} from './structured.js';
 
 /**
  * The single OpenAI-compatible structured provider, owned by the engine because
@@ -114,7 +119,10 @@ export class OpenRouterProvider implements LLMProvider {
         };
       }
       messages.push({ role: 'assistant', content: lastRaw });
-      messages.push({ role: 'user', content: parsed.repromptMessage });
+      messages.push({
+        role: 'user',
+        content: capRepairMessage(parsed.repromptMessage, req.maxRepairChars),
+      });
     }
     throw new StructuredOutputError(
       `OpenRouter structured output failed schema validation for ${req.schemaName}`,

@@ -4,7 +4,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
-import { isStructuredOutputError } from '@devdigest/reviewer-core';
+import {
+  isStructuredOutputError,
+  parseWithRepair,
+  OpenRouterProvider,
+} from '@devdigest/reviewer-core';
 import { AnthropicProvider } from '../src/adapters/llm/anthropic.js';
 import { OpenAIProvider } from '../src/adapters/llm/openai.js';
 import { AppError, ExternalServiceError } from '../src/platform/errors.js';
@@ -123,5 +127,59 @@ describe('Anthropic repair request', () => {
   it('SPEC-06 NFR-2: without a tool_use block the repair is plain text and no assistant turn is empty', async () => {
     const added = await repairMessages([]);
     expect(added).toEqual([{ role: 'user', content: expect.any(String) }]);
+  });
+});
+
+describe('repair message cap (SPEC-08 NFR-2)', () => {
+  const schema = z.object({ items: z.array(z.number()) });
+  const answer = { items: Array.from({ length: 400 }, () => 'not-a-number') };
+  const raw = JSON.stringify(answer);
+  const parsed = parseWithRepair(schema, raw);
+  /** The message as it was sent before the cap existed. */
+  const full = parsed.ok ? '' : parsed.repromptMessage;
+
+  function openrouter(create: Create): OpenRouterProvider {
+    const provider = new OpenRouterProvider('test-key');
+    (provider as unknown as { client: unknown }).client = { chat: { completions: { create } } };
+    return provider;
+  }
+
+  const chat = {
+    reply: (n: number) => chatReply(n === 1 ? raw : '{"items":[1]}'),
+    repairOf: (body: Body) => body.messages.at(-1)!.content as string,
+  };
+  const all = [
+    { name: 'OpenAI', build: openai, ...chat },
+    { name: 'OpenRouter', build: openrouter, ...chat },
+    {
+      name: 'Anthropic',
+      build: anthropic,
+      reply: (n: number) => toolReply([toolUse(`t${n}`, n === 1 ? answer : { items: [1] })]),
+      repairOf: (body: Body) =>
+        (body.messages.at(-1)!.content as Array<{ content: string }>)[0]!.content,
+    },
+  ];
+
+  async function sentRepair(p: (typeof all)[number], maxRepairChars?: number) {
+    const stub = sdk(p.reply);
+    await p.build(stub.create).completeStructured({
+      model: 'm',
+      schema,
+      schemaName: 'Answer',
+      messages: [{ role: 'user', content: 'go' }],
+      maxRetries: 1,
+      ...(maxRepairChars === undefined ? {} : { maxRepairChars }),
+    });
+    expect(stub.calls).toHaveLength(2);
+    return p.repairOf(stub.calls[1]!.body);
+  }
+
+  it.each(all)('$name: maxRepairChars shortens the repair message to that length', async (p) => {
+    expect(full.length).toBeGreaterThan(2000);
+    expect(await sentRepair(p, 2000)).toBe(full.slice(0, 2000));
+  });
+
+  it.each(all)('$name: without maxRepairChars the repair message is sent unchanged', async (p) => {
+    expect(await sentRepair(p)).toBe(full);
   });
 });

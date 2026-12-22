@@ -9,7 +9,7 @@ import type {
   ChatMessage,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
-import { toJsonSchema, parseWithRepair } from '@devdigest/reviewer-core';
+import { toJsonSchema, parseWithRepair, capRepairMessage } from '@devdigest/reviewer-core';
 import { estimateCost } from './pricing.js';
 import { ExternalServiceError, InvalidModelOutputError } from '../../platform/errors.js';
 
@@ -170,7 +170,12 @@ export class AnthropicProvider implements LLMProvider {
           attempts: attempt,
         };
       }
-      messages.push(...repairMessages(res.content, parsed.repromptMessage));
+      messages.push(
+        ...repairMessages(
+          res.content,
+          capRepairMessage(parsed.repromptMessage, req.maxRepairChars),
+        ),
+      );
     }
 
     throw new InvalidModelOutputError(

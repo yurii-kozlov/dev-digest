@@ -19,6 +19,8 @@ import {
   Repo,
   PrDetail,
   SetContextDocsBody,
+  PrBriefRecord,
+  PrBriefResponse,
 } from '@devdigest/shared';
 
 /**
@@ -313,5 +315,61 @@ describe('onboarding contracts (SPEC-06)', () => {
       last_failure: null,
     };
     expect(OnboardingState.parse(state)).toEqual(state);
+  });
+});
+
+describe('PR brief contracts (SPEC-08)', () => {
+  const record = {
+    pr_id: 'pr-1',
+    head_sha: 'a1b2c3d4',
+    generated_at: '2026-12-22T10:00:00.000Z',
+    stale: false,
+    intent: { intent: 'Add rate limiting', in_scope: ['limiter'], out_of_scope: ['auth'] },
+    blast: {
+      changed_symbols: [{ name: 'rateLimit', file: 'a.ts', kind: 'function' }],
+      downstream: [
+        {
+          symbol: 'rateLimit',
+          callers: [{ name: 'handler', file: 'b.ts', line: 3 }],
+          endpoints_affected: ['GET /x'],
+          crons_affected: [],
+        },
+      ],
+      summary: '1 caller',
+    },
+    summary: 'Adds a limiter.',
+    risks: {
+      risks: [
+        { kind: 'behaviour', title: 't', explanation: 'e', severity: 'high', file_refs: ['a.ts'] },
+      ],
+    },
+    review_focus: [{ file: 'a.ts', line: 1, reason: 'start here' }],
+    history: null,
+    inputs: [
+      { input: 'specs', status: 'partial', reason: 'over_budget', refs: [], omitted_refs: ['specs/a.md'] },
+    ],
+    provider: 'openai',
+    model: 'gpt-4.1',
+    tokens_in: 100,
+    tokens_out: 50,
+    cost_usd: 0.001,
+  };
+
+  it('a full record round-trips, alone and in the GET response', () => {
+    expect(PrBriefRecord.parse(record)).toEqual(record);
+    expect(PrBriefResponse.parse({ brief: record })).toEqual({ brief: record });
+    expect(PrBriefResponse.parse({ brief: null })).toEqual({ brief: null });
+  });
+
+  it('null intent, blast, history and cost parse', () => {
+    const bare = { ...record, intent: null, blast: null, history: null, cost_usd: null };
+    expect(PrBriefRecord.parse(bare)).toEqual(bare);
+  });
+
+  it('a review focus line of 0 is rejected', () => {
+    const zero = { ...record, review_focus: [{ file: 'a.ts', line: 0, reason: 'r' }] };
+    const result = PrBriefRecord.safeParse(zero);
+    expect(result.success).toBe(false);
+    expect(result.error!.issues.map((i) => i.path.join('.'))).toEqual(['review_focus.0.line']);
   });
 });
