@@ -33,3 +33,4 @@ specs are not edited: a change is a new spec with `Supersedes:`.
 | SPEC-01 | [M5-project-context.md](M5-project-context.md) | approved | Project Context (server) |
 | SPEC-04 | [M5-project-context-catalog.md](M5-project-context-catalog.md) | approved | Project Context catalog (server) |
 | SPEC-06 | [M5-onboarding-generator.md](M5-onboarding-generator.md) | approved | Onboarding Generator (server) |
+| SPEC-08 | [M5-pr-brief.md](M5-pr-brief.md) | approved | PR Brief (server) |
