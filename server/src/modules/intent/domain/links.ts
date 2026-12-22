@@ -17,7 +17,14 @@ export type LinkRef =
   | { type: 'file'; repo: RepoName; ref: string; path: string; sourceKind: 'spec' | 'plan' }
   | { type: 'unsupported'; url: string; reason: string };
 
-const URL_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s<>()[\]"'`]+/gi;
+/**
+ * A match may only begin where a run of scheme characters begins; `\b[a-z]` alone
+ * rescans the rest of the run from every word boundary, which is quadratic.
+ * Group 1 is the part of the run before the scheme (`1.` in `1.https://…`).
+ */
+const URL_RE =
+  /(?<![a-z0-9+.-])((?:(?!\b[a-z])[a-z0-9+.-])*)\b[a-z][a-z0-9+.-]*:\/\/[^\s<>()[\]"'`]+/gi;
+const TRAILING_PUNCTUATION = new Set('.,;:!?*_');
 const SHORT_REPO_REF_RE = /(?<![\w/.-])([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d{1,9})\b/g;
 const SHORT_REF_RE = /(?<![\w/&.-])#(\d{1,9})\b/g;
 const NAME_RE = /^[A-Za-z0-9_.-]+$/;
@@ -34,6 +41,13 @@ const unsupported = (url: string, reason: string): LinkRef => ({ type: 'unsuppor
  */
 export function redactUrl(u: URL): string {
   return `${u.protocol}//${u.host}${u.pathname}`;
+}
+
+/** A loop, not `/[…]+$/`: that regex is quadratic on a long inner punctuation run. */
+function trimTrailingPunctuation(url: string): string {
+  let end = url.length;
+  while (end > 0 && TRAILING_PUNCTUATION.has(url[end - 1]!)) end -= 1;
+  return url.slice(0, end);
 }
 
 function fileKind(path: string): 'spec' | 'plan' {
@@ -114,18 +128,21 @@ function keyOf(ref: LinkRef): string {
 
 /**
  * Extract linked sources from a PR body, in order of appearance, deduplicated
- * and capped at MAX_LINKS. `#N`, `owner/repo#N` and closing keywords ("closes #N")
+ * and capped at `limit` (MAX_LINKS by default). `#N`, `owner/repo#N` and closing keywords ("closes #N")
  * all yield an issue ref; URLs are matched by exact host.
  */
-export function extractLinkRefs(body: string | null | undefined): LinkRef[] {
+export function extractLinkRefs(
+  body: string | null | undefined,
+  limit: number = MAX_LINKS,
+): LinkRef[] {
   if (!body) return [];
   const found: { index: number; ref: LinkRef }[] = [];
 
   // Blank the URLs out so their path fragments are not re-read as `owner/repo#N` / `#N`.
-  const stripped = body.replace(URL_RE, (m, offset: number) => {
-    const url = m.replace(/[.,;:!?*_]+$/, '');
-    found.push({ index: offset, ref: classifyUrl(url) });
-    return ' '.repeat(m.length);
+  const stripped = body.replace(URL_RE, (m, prefix: string, offset: number) => {
+    const url = trimTrailingPunctuation(m.slice(prefix.length));
+    found.push({ index: offset + prefix.length, ref: classifyUrl(url) });
+    return prefix + ' '.repeat(m.length - prefix.length);
   });
 
   for (const m of stripped.matchAll(SHORT_REPO_REF_RE)) {
@@ -145,7 +162,7 @@ export function extractLinkRefs(body: string | null | undefined): LinkRef[] {
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(ref);
-    if (out.length >= MAX_LINKS) break;
+    if (out.length >= limit) break;
   }
   return out;
 }
