@@ -12,6 +12,7 @@
     { "cmd": ["find", "role", "button", "click", "--name", "Open run trace & logs"], "label": "open the seeded run's trace drawer" },
     { "cmd": ["wait", "--text", "Specs read"], "label": "the Specs read row renders" },
     { "cmd": ["wait", "--text", "skipped: not found"], "label": "the missing doc is shown as skipped" },
+    { "cmd": ["find", "text", "Prompt assembly", "click"], "label": "open the collapsed Prompt assembly section" },
     { "cmd": ["find", "text", "Project context — attached specs (untrusted)", "click"], "label": "expand the project context prompt block" },
     { "cmd": ["wait", "--text", "Public endpoints must be rate limited."], "label": "the attached doc text is visible" }
   ]
