@@ -638,6 +638,89 @@ describe("Onboarding Tour page: refreshing a repo that is not cloned (SPEC-07)",
   });
 });
 
+describe("Onboarding Tour page: the clone disappears while the page is open (SPEC-07)", () => {
+  /** A repo whose working copy can be removed and, by a later clone, brought back. */
+  const removableClone = (first: OnboardingState) => {
+    let cloned = true;
+    const { api } = setup({
+      get: () => (cloned ? ok(first) : fail(409, "repo_not_cloned")),
+      routes: {
+        [GENERATE]: () => fail(409, "repo_not_cloned"),
+        // Only queues the clone.
+        "POST /repos/r1/refresh": () => ok({}),
+      },
+    });
+    return {
+      api,
+      reads: () => api.of("GET", BASE).length,
+      removeClone: () => void (cloned = false),
+      finishClone: () => void (cloned = true),
+    };
+  };
+  const wait = async (seconds: number) => {
+    for (let passed = 0; passed < seconds; passed += 1) await tick(1000);
+  };
+  /** A live region with text that is also on screen, not only for screen readers. */
+  const shownStatuses = () =>
+    screen
+      .queryAllByRole("status")
+      .filter((el) => el.textContent!.trim() !== "" && !(el.style.position === "absolute" && el.style.width === "1px"));
+
+  it.each([
+    ["a tour is shown", state(), "Regenerate"],
+    ["no tour yet", none(), "Generate onboarding tour"],
+  ])(
+    "SPEC-07 AC-12: B-9: 'Refresh repo' after a refused start waits for the clone although the page has cached data (%s)",
+    async (_name, first, start) => {
+      fakeClock();
+      const { api, reads, removeClone, finishClone } = removableClone(first);
+      await tick(0);
+      removeClone();
+      fireEvent.click(button(start));
+      await tick(0);
+      fireEvent.click(button("Refresh repo"));
+      await tick(0);
+      expect(api.of("POST", "/repos/r1/refresh")).toHaveLength(1);
+      const afterRefresh = reads();
+
+      await wait(20);
+      expect(shownStatuses()).not.toHaveLength(0);
+      expect(reads()).toBeGreaterThan(afterRefresh);
+
+      finishClone();
+      await wait(10);
+      expect(shownStatuses()).toHaveLength(0);
+      expect(screen.queryByText("Repo not cloned yet")).not.toBeInTheDocument();
+      expect(button(start)).toBeEnabled();
+      const afterClone = reads();
+      await wait(30);
+      expect(reads()).toBe(afterClone);
+    },
+  );
+
+  it.each([
+    ["no earlier tour", null],
+    ["an earlier tour", tour()],
+  ])(
+    "SPEC-07 AC-12: B-9b: a running generation whose reads answer repo_not_cloned stops being followed and offers 'Refresh repo' (%s)",
+    async (_name, kept) => {
+      fakeClock();
+      const { reads, removeClone } = removableClone(state({ state: "generating", tour: kept }));
+      await tick(0);
+      expect(screen.getByText("Generating the onboarding tour…")).toBeInTheDocument();
+
+      removeClone();
+      await wait(10);
+      expect(screen.getByText("Repo not cloned yet")).toBeInTheDocument();
+      expect(button("Refresh repo")).toBeEnabled();
+      expect(screen.queryByText("Generating the onboarding tour…")).not.toBeInTheDocument();
+      const stopped = reads();
+      await wait(30);
+      expect(reads()).toBe(stopped);
+    },
+  );
+});
+
 describe("Onboarding Tour page: keyboard order (SPEC-07)", () => {
   it("SPEC-07 NFR-2: V-3: controls are tabbed in reading order, with no positive tabindex", async () => {
     const file = (path: string) => ({ path, command: null, text: "why" });

@@ -3,7 +3,7 @@
 
 import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import type { OnboardingState } from "@devdigest/shared";
 
 /** How often the state is re-read while a generation runs. */
@@ -15,16 +15,28 @@ export const onboardingKeys = {
   state: (repoId: string) => ["onboarding", repoId] as const,
 };
 
+export const isRepoNotCloned = (error: unknown) =>
+  error instanceof ApiError && error.code === "repo_not_cloned";
+
 export function useOnboarding(repoId: string, { awaitingClone = false } = {}) {
   return useQuery({
     queryKey: onboardingKeys.state(repoId),
     queryFn: () => api.get<OnboardingState>(`/repos/${repoId}/onboarding`),
     retry: false,
     refetchInterval: (query) => {
-      if (query.state.data?.state === "generating") return GENERATION_POLL_MS;
+      // Cached "generating" is not worth following once the latest read found no clone.
+      const running =
+        query.state.data?.state === "generating" && !isRepoNotCloned(query.state.error);
+      if (running) return GENERATION_POLL_MS;
       return awaitingClone ? CLONE_POLL_MS : false;
     },
   });
+}
+
+/** Drops the cached state and reads it again, so what shows next comes from a new read. */
+export function useResetOnboarding(repoId: string) {
+  const qc = useQueryClient();
+  return () => void qc.resetQueries({ queryKey: onboardingKeys.state(repoId) });
 }
 
 export function useGenerateOnboarding(repoId: string) {

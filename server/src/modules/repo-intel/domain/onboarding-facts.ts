@@ -2,7 +2,7 @@
  * Pure rules behind the onboarding facts (SPEC-06 AC-1 to AC-3). No I/O: the
  * result depends only on the input, and input order does not matter.
  */
-import { nodePackageManager } from '../../_shared/node-package-manager.js';
+import { nodePackageManager } from '../../_shared/domain/node-package-manager.js';
 import type {
   OnboardingCriticalPath,
   OnboardingPackage,

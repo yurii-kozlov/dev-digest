@@ -6,9 +6,13 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, EmptyState, ErrorState, Skeleton } from "@devdigest/ui";
-import { ApiError } from "@/lib/api";
 import { useRefreshRepo } from "@/lib/hooks/core";
-import { useGenerateOnboarding, useOnboarding } from "@/lib/hooks/onboarding";
+import {
+  isRepoNotCloned,
+  useGenerateOnboarding,
+  useOnboarding,
+  useResetOnboarding,
+} from "@/lib/hooks/onboarding";
 import { SECTION_KINDS } from "../../_lib/constants";
 import { useCloneWait } from "../../_lib/useCloneWait";
 import { useGenerationAnnouncement } from "../../_lib/useGenerationAnnouncement";
@@ -40,10 +44,12 @@ export function OnboardingTourView({
   const cloneWait = useCloneWait();
   const query = useOnboarding(repoId, { awaitingClone: cloneWait.waiting });
   const generation = useGenerateOnboarding(repoId);
+  const resetOnboarding = useResetOnboarding(repoId);
   const refreshRepo = useRefreshRepo();
   const [feedback, setFeedback] = React.useState<Feedback>({ text: "", visible: false });
 
-  const data = query.data;
+  // Without a clone the cached state is out of date: show none of it.
+  const data = isRepoNotCloned(query.error) ? undefined : query.data;
   const tour = data?.tour ?? null;
   const generating = data?.state === "generating";
   const busy = generating || generation.isPending;
@@ -81,15 +87,12 @@ export function OnboardingTourView({
         generation.reset();
         // The request only queues the clone, so keep reading until the API has it.
         cloneWait.start();
-        void query.refetch();
+        resetOnboarding();
       },
     });
 
-  const isNotCloned = (error: unknown) =>
-    error instanceof ApiError && error.code === "repo_not_cloned";
-
   // A re-read without data clears the error while in flight: that is not an answer yet.
-  const answered = !!data || (!!query.error && !isNotCloned(query.error));
+  const answered = !!data || (!!query.error && !isRepoNotCloned(query.error));
   if (cloneWait.waiting && answered) cloneWait.stop();
   const cloning = cloneWait.waiting && !answered;
   const shownFeedback = cloning ? { text: t("cloning"), visible: true } : feedback;
@@ -125,7 +128,7 @@ export function OnboardingTourView({
       </div>
     );
   } else if (!data) {
-    body = isNotCloned(query.error) ? (
+    body = isRepoNotCloned(query.error) ? (
       notCloned
     ) : (
       <ErrorState
@@ -148,11 +151,11 @@ export function OnboardingTourView({
         {generation.error && (
           <div role="alert" style={s.startError}>
             <span>
-              {isNotCloned(generation.error)
+              {isRepoNotCloned(generation.error)
                 ? t("error.notClonedTitle")
                 : t("error.startFailed", { message: generation.error.message })}
             </span>
-            {isNotCloned(generation.error) ? (
+            {isRepoNotCloned(generation.error) ? (
               refreshRepoButton
             ) : (
               <Button kind="secondary" icon="RefreshCw" onClick={generation.generate}>

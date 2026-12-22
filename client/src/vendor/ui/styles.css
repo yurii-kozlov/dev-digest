@@ -305,6 +305,8 @@ p {
     padding: 10px 12px !important;
     border-right: none !important;
     border-bottom: 1px solid var(--border);
+    /* The repo switcher menu opens over the page; clipping would cut it off. */
+    overflow: visible !important;
   }
   .app-sidebar-nav {
     flex: none !important;

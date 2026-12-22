@@ -3,7 +3,7 @@
  * from manifest facts only; no command of the analysed repo is run. A command
  * that would carry an unsafe name is left out (NFR-5).
  */
-import { nodePackageManager } from '../../_shared/node-package-manager.js';
+import { nodePackageManager } from '../../_shared/domain/node-package-manager.js';
 import type { OnboardingPackage } from '../../repo-intel/index.js';
 import { compareText, MAX_COMMANDS } from './limits.js';
 
