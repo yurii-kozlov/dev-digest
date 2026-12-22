@@ -18,8 +18,12 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-12-02 · batched PR upsert · one `INSERT … ON CONFLICT DO UPDATE` fails when the batch holds the same conflict key twice — dedupe by key before the insert (last wins) · `server/src/modules/pulls/repository.ts PullRepository.upsertFromGitHub`
 - 2026-12-04 · skills.it trace asserts failed only in the full suite (`reading skills of undefined`) · a terminal agent_runs status does not mean the trace is saved: run-executor sets status done BEFORE saveRunTrace —
   wait for the run_traces row too (waitForPrRuns now does) before reading /runs/:id/trace · `server/test/helpers/runs.ts waitForPrRuns`
-- 2026-12-21 · project-context indexer: three review rounds found runs overwriting each other (B-4, B-11, B-25) · a JobRunner timeout retries the job while the first handler still runs, so a DB "running" flag is not a lock —
+- [SUPERSEDED] 2026-12-21 · project-context indexer: three review rounds found runs overwriting each other (B-4, B-11, B-25) · a JobRunner timeout retries the job while the first handler still runs, so a DB "running" flag is not a lock —
   give each run an in-memory token, re-check it before every write, and touch shared state only when the token is yours · `server/src/modules/project-context/application/indexer.ts DocIndexer.run`
+- 2026-12-22 · indexer runs overwrote each other after a job timeout · a JobRunner timeout marks the job failed while its handler keeps running (TimeoutError is not retried), so a new job can overlap and a DB "running" flag is not a lock —
+  give each run an in-memory token and re-check it before every write (supersedes 2026-12-21) · `server/src/platform/resilience.ts defaultIsRetryable`
+- 2026-12-22 · index jobs waiting for their repo blocked clones and timed out · waiting inside a JobRunner handler uses up a slot and the time limit —
+  wait in the `turn` gate of `register` instead, which takes a slot only when the turn is free · `server/src/platform/jobs.ts JobRunner.register`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->
@@ -27,6 +31,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
   `domain.ts` and have `ports.ts` import them; ports may also be satisfied structurally by another module's repo (`AgentLookup` ← `container.agentsRepo`) · `server/src/modules/agent-stats/domain.ts AgentStatsRaw`
 - 2026-12-21 · doc-writer found project docs stay at the old commit after POST /repos/:id/refresh · `git.clone` on an existing clone only fetches; only `git.sync` (resync) moves the working copy —
   anything that reads files from the clone must run after resync, not refresh · `server/src/adapters/git/simple-git.ts`, `server/src/modules/repo-intel/service.ts`
+- 2026-12-22 · a half-finished clone counted as cloned · a folder at the clone path means "clone complete", so clone into a sibling folder and rename it —
+  let git create that folder (`mkdtemp` would leave the clone with mode 0700) · `server/src/adapters/git/simple-git.ts SimpleGitClient.clone`
 
 ## Tool & Library Notes
 <!-- Quirks of our pinned dependencies, CLIs, and setup. -->

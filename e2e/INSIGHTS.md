@@ -9,6 +9,8 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 
 ## What Doesn't Work
 <!-- Dead ends and antipatterns. Always state the alternative. The most valuable section. -->
+- 2026-12-22 · port 3100 was held by an unrelated program · do not run scripts/e2e.sh before checking its ports, because its cleanup kills whatever listens on them —
+  set free E2E_WEB_PORT, E2E_API_PORT and E2E_PG_PORT plus an own E2E_PG_CONTAINER · `scripts/e2e.sh kill_tree`
 
 ## Codebase Patterns
 <!-- Conventions and architectural decisions with their reason, not documented elsewhere. -->

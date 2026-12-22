@@ -29,6 +29,7 @@ flowchart TD
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config)"]
   CONV["/repos/:repoId/conventions<br/>conventions → skill"]
+  TOUR["/repos/:repoId/onboarding<br/>Onboarding Tour"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
@@ -36,11 +37,34 @@ flowchart TD
   AGENTS -->|"/agents · /agents/:id"| API
   CONV -->|"/repos/:id/conventions(/extract) · PATCH·DELETE /conventions/:id · POST /skills"| API
   SETTINGS -->|"/settings · /providers"| API
+  TOUR -->|"GET /repos/:id/onboarding · POST .../onboarding/generate<br/>POST /repos/:id/resync · /refresh"| API
 ```
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated
 `_components/<Name>/` folders, each with its own `*.test.tsx`.
+
+## Onboarding Tour
+
+Sidebar → Workspace → **Onboarding Tour** (`/repos/:repoId/onboarding`): a generated guide to
+the active repo in five sections (architecture, critical paths, run locally, reading path,
+first tasks). It is not `/onboarding`, the add-repository screen. How a tour is produced:
+[server README](../server/README.md#onboarding-tour-m5). Requirements:
+[SPEC-07](specs/M5-onboarding-generator.md).
+
+- **Generate / Regenerate** run in the background; the page polls until the result arrives.
+  Opening the page never starts a generation.
+- **Read and act:** "On this page" jumps between collapsible sections, files open on GitHub at
+  the tour's commit, commands have a copy button, and **Share link** copies a `#<section>` URL
+  that works for people who can reach this studio.
+- **Notices** say when the tour was built without AI (with the reason and next step), a
+  regeneration failed or did not finish, or the repo changed since the tour.
+- **Repo not cloned yet** offers **Refresh repo** and then waits for the clone.
+- Switching repo in the sidebar stays on the tour page.
+
+Code: `src/app/repos/[repoId]/onboarding/`; data hooks: `src/lib/hooks/onboarding.ts`.
+
+At 640 px wide and below, the app sidebar stacks above the page (all pages).
 
 ## Testing
 

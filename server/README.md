@@ -59,8 +59,8 @@ flowchart LR
 
 ## API map (starter)
 
-Each module owns its routes (`modules/<name>/routes.ts`; `project-context` keeps them in
-`http/routes.ts`). Grouped by domain:
+Each module owns its routes (`modules/<name>/routes.ts`; `project-context` and `onboarding`
+keep them in `http/routes.ts`). Grouped by domain:
 
 ```mermaid
 flowchart TB
@@ -77,6 +77,9 @@ flowchart TB
   end
   subgraph Context["Project context"]
     projectContext["project-context<br/>/repos/:id/context-docs · /context-folders<br/>/agents/:id/context-docs · /skills/:id/context-docs"]
+  end
+  subgraph Tour["Onboarding tour"]
+    onboarding["onboarding<br/>/repos/:id/onboarding(/generate)"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
@@ -100,11 +103,15 @@ flowchart TB
 | `GITHUB_TOKEN` | — | optional; PAT with repo scope (`GITHUB_PAT` accepted as a fallback) |
 | `EMBEDDINGS_ENABLED` | `false` | memory/RAG embeddings (OpenAI); off → **zero** OpenAI calls |
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
-| `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
+| `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored); see the note below |
 | `PROJECT_CONTEXT_GLOBS` | `**/{specs,docs,insights}/**/*.md` | comma-separated globs of project documents; see [Project context](#project-context-m5) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
 | `DEVDIGEST_PROMPT_LOG` | `standard` | `prompt: assembled` log detail. `standard`: per section name, source, chars/lines/tokens + model + `correlationId`. `verbose`: adds sha256 fingerprints and previews of our own templates; honoured **only locally** (not `NODE_ENV=production`, API on loopback). Diff, PR text, specs and secrets are never logged. |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
+
+A clone is made in a sibling `<repo>~clone-<uuid>` folder and renamed to `<owner>/<repo>` when
+complete. A killed process can leave that folder behind; it does not block a new clone, and
+nothing removes it.
 
 Secrets (API keys, `GITHUB_TOKEN`) are **not** part of `AppConfig` — they go
 through `SecretsProvider` (`~/.devdigest/secrets.json`, mode `0600`, with
@@ -241,6 +248,99 @@ The trace of a completed run (`GET /runs/:id/trace`) records:
 | `prompt_assembly.specs_tokens` | tokens of the whole section body, wrappers and cite instruction included (so more than the sum of `specs_detail`); `null` when no document was included |
 
 A failed run's trace has an empty `specs_read` and no detail.
+
+## Onboarding tour (M5)
+
+A stored, read-only five-section guide to a repo, one per repo. `repo-intel` computes the facts
+([`getOnboardingFacts`](src/modules/repo-intel/README.md#onboarding-facts)), one structured
+model call writes the texts, and file lists, order and commands always come from the facts.
+Module: `src/modules/onboarding/`; contracts: `OnboardingState` and `OnboardingTour` in
+`src/vendor/shared/contracts/knowledge.ts`. Requirements:
+[SPEC-06](specs/M5-onboarding-generator.md). Studio page:
+[client README](../client/README.md#onboarding-tour).
+
+### Endpoints
+
+| Method and path | Success | Does | Errors |
+|---|---|---|---|
+| `GET /repos/:id/onboarding` | 200 `OnboardingState` | the stored tour and whether one is being generated | 404 `not_found` · 409 `repo_not_cloned` |
+| `POST /repos/:id/onboarding/generate` (no body) | 202 `OnboardingState` | starts a generation in the background; while one runs, answers with the running state | 404 `not_found` · 409 `repo_not_cloned` |
+
+404 also covers a repo of another workspace. `repo_not_cloned` means the repo has no clone
+path, or its clone folder is missing or unreadable.
+
+### State
+
+| Field | Meaning |
+|---|---|
+| `state` | `none` (nothing stored) · `generating` (`tour` is the previous one or `null`) · `ready` |
+| `tour.source` | `ai`, or `skeleton` (facts only) with a `skeleton_reason` |
+| `tour.index` | indexed and total source files; `partial` when fewer are indexed |
+| `outdated` | the last indexed commit differs from the tour's commit |
+| `last_failure` | reason and time of a failed generation that left an existing AI tour in place; cleared by the next success |
+
+| `skeleton_reason` / `last_failure.reason` | When |
+|---|---|
+| `no_supported_files` | no TypeScript or JavaScript file (no model call) |
+| `index_unavailable` | no usable index: not built, graph missing, `REPO_INTEL_ENABLED=false`, or the repo's index turn not free within 30 s (no model call) |
+| `llm_not_configured` | the provider's key is not set |
+| `llm_timeout` | the generation ran out of time |
+| `llm_invalid_output` | the answer did not match the schema, repair included |
+| `llm_failed` | any other model call failure |
+
+### A generation
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as onboarding service
+  participant R as repo-intel
+  participant L as LLM
+  participant D as onboarding table
+  C->>S: POST .../onboarding/generate
+  S-->>C: 202 generating
+  S->>R: getOnboardingFacts
+  R-->>S: facts
+  opt usable index
+    S->>L: one structured request
+    L-->>S: texts, or a failure reason
+  end
+  S->>D: store AI tour or skeleton, or keep the AI tour and set last_failure
+  C->>S: GET .../onboarding
+  S-->>C: ready
+```
+
+- The model is the one chosen for **Onboarding Tour** in Settings (feature models). There is
+  no new environment variable.
+- Model text is untrusted: links and code blocks are removed from section bodies (inline code
+  too in "How to run locally"), links to unknown files are dropped, and the server writes the
+  Mermaid diagram from the model's nodes and edges.
+- "Generating" is held in memory (one API process). A restart clears it, and a run older than
+  110 s is dropped and cannot write.
+- An unexpected internal error, or a clone that disappears mid-run, stores nothing.
+- Tours have their own job queue (16 slots, no retries), separate from indexing.
+- Each generation logs one `onboarding generation finished` record, without repo text or
+  model output.
+
+### Run commands
+
+Built from manifests only; nothing from the repo is executed. The rules are in
+[SPEC-06](specs/M5-onboarding-generator.md#run-command-rules-ac-4). In addition:
+
+- A nested Node package without its own `packageManager` field or lockfile uses the nearest
+  ancestor's, then npm.
+- A command of a nested package is printed as `(cd <folder> && <command>)`.
+- A Compose file whose services are all built from the repo gives no services command.
+
+### Limits
+
+| Limit | Value |
+|---|---|
+| Whole generation / wait for the index turn | 90 s / 30 s |
+| Model input (estimated, first request) / output | 11,000 / 4,000 tokens, at most 1 repair request |
+| Reading path · critical paths · commands · first tasks | 8 · 6 · 12 · 5 (the rest is counted in `omitted_count`) |
+| Section body · item text | 4,000 · 200 characters |
+| Diagram | 12 nodes; a larger one is left out |
 
 ## Testing
 

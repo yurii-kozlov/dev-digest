@@ -41,11 +41,49 @@ touch the pipeline internals:
 - `getBlastRadius(repoId, files)` → impacted symbols / callers (used by L04).
 - `getUnresolvedReferences(repoId, …)` → phantom-symbol detection (used by L06).
 - `getConventionSamples(repoId)` → top-ranked files for convention extraction (L02).
+- `getOnboardingFacts(repoId, { maxWaitMs })` → the facts of the onboarding tour (L05), see
+  [Onboarding facts](#onboarding-facts).
 
-In the starter, only `getRepoMap` / `getFileRank` / `getCallerSignatures` are
-wired — into `modules/reviews/run-executor.ts`, which adds the repo map and a
+In the starter, `getRepoMap` / `getFileRank` / `getCallerSignatures` are
+wired into `modules/reviews/run-executor.ts`, which adds the repo map and a
 high-blast-radius note to the prompt. Toggled by `REPO_INTEL_ENABLED` (global)
-and a per-agent `repo_intel` flag.
+and a per-agent `repo_intel` flag. `getOnboardingFacts` is used by
+[`modules/onboarding`](../../../README.md#onboarding-tour-m5).
+
+## Onboarding facts
+
+`getOnboardingFacts` returns `null` when the repo has no working copy. Otherwise it reads the
+working copy (`pipeline/onboarding-scan.ts`: stack, structure, packages, scripts, HTTP routes,
+TODOs, README excerpt) and, when the index is usable, adds ranked files and critical paths
+(rules in `domain/onboarding-facts.ts`).
+
+- **Usable index:** status `full` or `partial`, graph `built`, at least one ranked file.
+- It collects inside the repo's turn (below). If the turn is not free within `maxWaitMs`, or
+  `REPO_INTEL_ENABLED=false`, the file facts are returned without the index part.
+- Caps: source files over 400 KB are counted but not read, manifests over 256 KB are not read,
+  and the first 8 KB of the root README are kept. Of env files only `.env.example` is opened,
+  for variable names.
+
+## One turn per repo
+
+Index, refresh and resync runs, and onboarding fact collection, take turns per repo
+(`index-queue.ts`, shared by all service instances in the process).
+
+- A request joins a run of the same kind that has not started yet.
+- A request made **during** a running run queues one follow-up, which later requests join.
+- A waiting job holds no `JobRunner` slot (the `turn` gate of `JobRunner.register`).
+- The turn ends when the work settles, not when its job times out. A run that never settles
+  blocks that repo's index work until the API restarts.
+
+## Rebuilding an unusable index
+
+Each run records whether the import graph was built; `IndexState.graph` is `built`, `failed`,
+`unknown` (an older index with no edges) or `empty` (no supported files). A failed graph
+leaves the status `partial`.
+
+A user-started resync runs a **full** index, even at the same commit, when `graph` is `failed`
+or `unknown`, or the status is `degraded` or `failed`. Automatic refresh never does this. If
+the fetch fails, resync stops before any rebuild.
 
 ## Routes
 

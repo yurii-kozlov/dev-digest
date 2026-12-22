@@ -37,6 +37,7 @@ To correct an entry, append a new one with `(supersedes YYYY-MM-DD)` and prefix 
 - 2026-12-18 · SDD agent workflow audit · fixed Skill/mcp/spec-owner inconsistencies, added verify-all.sh --quick (vitest related), reordered arch-review before test-writer, /code-review for bugs · token savings not yet measured on a real milestone
 - 2026-12-18 · /workflow-retro skill · transcript collector (tokens, cost, timeline, duplication, reviewer precision, model candidates, version hashes), ## Retro in all agents, /implement S7 writes history.jsonl · LLM analysis half not yet run on a real /implement
 - 2026-12-21 · M5 Project Context via /implement (5 specs, 18 steps, 5 verify rounds, tests written late) · all checks green on d309f39; *.it/e2e not run (no Docker) · debt: B-35/36/37, focus trap, timed tests, refresh-vs-resync doc staleness
+- 2026-12-22 · M5 Onboarding Generator via /implement --tests --it (SPEC-06, SPEC-07; 3 verify rounds) · all 17 checks and 13/13 browser flows green on 37adce4 · open: one tour with a real model, D-1 to D-4 follow-ups
 
 ## Open Questions
 <!-- Unverified hypotheses and unexplained behaviour. Move them out once confirmed. -->
