@@ -55,8 +55,8 @@ import {
 } from './constants.js';
 import { runFullIndex, type IndexPayload } from './pipeline/full.js';
 import { runIncremental } from './pipeline/incremental.js';
-import { acquireRepoTurn, runIndexInTurn } from './index-queue.js';
-import { collectOnboardingFacts } from './pipeline/onboarding-scan.js';
+import { acquireRepoTurn, runIndexInTurn, type IndexRunKind } from './index-queue.js';
+import { collectOnboardingFacts, hasWorkingCopy } from './pipeline/onboarding-scan.js';
 
 /**
  * GLOBALS allowlist — common JS/TS builtins + runtime that appear as bare
@@ -183,15 +183,27 @@ export class RepoIntelService implements RepoIntel {
    * `Promise<void>`. Status/progress is observable via `repo_index_state`.
    */
   registerIndexJobHandlers(): void {
-    this.container.jobs.register(INDEX_JOB_KIND, async (payload) => {
-      await this.indexRepo((payload as IndexPayload).repoId);
-    });
-    this.container.jobs.register(REFRESH_JOB_KIND, async (payload) => {
-      await this.refreshIndex((payload as IndexPayload).repoId);
-    });
-    this.container.jobs.register(RESYNC_JOB_KIND, async (payload) => {
-      await this.resyncRepo((payload as IndexPayload).repoId);
-    });
+    // The repo's turn is the job's gate, so the handlers run the work directly.
+    const register = (
+      jobKind: string,
+      runKind: IndexRunKind,
+      work: (repoId: string) => Promise<IndexResult>,
+    ) =>
+      this.container.jobs.register(jobKind, (payload) => work((payload as IndexPayload).repoId), {
+        turn: (payload, run) =>
+          runIndexInTurn(
+            (payload as IndexPayload).repoId,
+            runKind,
+            run as () => Promise<IndexResult>,
+          ),
+      });
+    register(INDEX_JOB_KIND, 'index', (repoId) =>
+      runFullIndex(this.container, this.repo, { repoId }),
+    );
+    register(REFRESH_JOB_KIND, 'refresh', (repoId) =>
+      runIncremental(this.container, this.repo, { repoId }),
+    );
+    register(RESYNC_JOB_KIND, 'resync', (repoId) => this.syncAndReindex(repoId));
   }
 
   /**
@@ -723,12 +735,14 @@ export class RepoIntelService implements RepoIntel {
     // Inside the repo's queue, so no index run can change the rows meanwhile.
     const release = await acquireRepoTurn(repoId, opts.maxWaitMs);
     try {
-      return await collectOnboardingFacts(this.container, this.repo, {
+      const facts = await collectOnboardingFacts(this.container, this.repo, {
         repoId,
         ref: { owner: repo.owner, name: repo.name },
         clonePath: repo.clonePath,
         useIndex: release !== null && this.container.config.repoIntelEnabled,
       });
+      // Facts of a folder that is gone (or went away mid-scan) describe nothing.
+      return (await hasWorkingCopy(repo.clonePath)) ? facts : null;
     } finally {
       release?.();
     }

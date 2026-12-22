@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api";
 import { useRefreshRepo } from "@/lib/hooks/core";
 import { useGenerateOnboarding, useOnboarding } from "@/lib/hooks/onboarding";
 import { SECTION_KINDS } from "../../_lib/constants";
+import { useCloneWait } from "../../_lib/useCloneWait";
 import { useGenerationAnnouncement } from "../../_lib/useGenerationAnnouncement";
 import { useReindexFollow } from "../../_lib/useReindexFollow";
 import { useSectionNavigation } from "../../_lib/useSectionNavigation";
@@ -36,7 +37,8 @@ export function OnboardingTourView({
   repoFullName: string | null;
 }) {
   const t = useTranslations("onboarding");
-  const query = useOnboarding(repoId);
+  const cloneWait = useCloneWait();
+  const query = useOnboarding(repoId, { awaitingClone: cloneWait.waiting });
   const generation = useGenerateOnboarding(repoId);
   const refreshRepo = useRefreshRepo();
   const [feedback, setFeedback] = React.useState<Feedback>({ text: "", visible: false });
@@ -77,6 +79,8 @@ export function OnboardingTourView({
     refreshRepo.mutate(repoId, {
       onSuccess: () => {
         generation.reset();
+        // The request only queues the clone, so keep reading until the API has it.
+        cloneWait.start();
         void query.refetch();
       },
     });
@@ -84,14 +88,35 @@ export function OnboardingTourView({
   const isNotCloned = (error: unknown) =>
     error instanceof ApiError && error.code === "repo_not_cloned";
 
+  // A re-read without data clears the error while in flight: that is not an answer yet.
+  const answered = !!data || (!!query.error && !isNotCloned(query.error));
+  if (cloneWait.waiting && answered) cloneWait.stop();
+  const cloning = cloneWait.waiting && !answered;
+  const shownFeedback = cloning ? { text: t("cloning"), visible: true } : feedback;
+
   const refreshRepoButton = (
-    <Button kind="secondary" icon="RefreshCw" loading={refreshRepo.isPending} onClick={refresh}>
+    <Button
+      kind="secondary"
+      icon="RefreshCw"
+      loading={refreshRepo.isPending || cloning}
+      onClick={refresh}
+    >
       {t("refreshRepo")}
     </Button>
   );
 
+  const notCloned = (
+    <div>
+      <ErrorState title={t("error.notClonedTitle")} body={t("error.notClonedBody")} />
+      <div style={s.centered}>{refreshRepoButton}</div>
+    </div>
+  );
+
   let body: React.ReactNode;
-  if (query.isLoading) {
+  if (cloning) {
+    // Stays put across the re-reads instead of flashing the loading skeletons.
+    body = notCloned;
+  } else if (query.isLoading) {
     body = (
       <div aria-busy="true" aria-label={t("loading")} style={s.skeletons}>
         <Skeleton height={90} />
@@ -101,10 +126,7 @@ export function OnboardingTourView({
     );
   } else if (!data) {
     body = isNotCloned(query.error) ? (
-      <div>
-        <ErrorState title={t("error.notClonedTitle")} body={t("error.notClonedBody")} />
-        <div style={s.centered}>{refreshRepoButton}</div>
-      </div>
+      notCloned
     ) : (
       <ErrorState
         title={t("error.loadTitle")}
@@ -193,8 +215,8 @@ export function OnboardingTourView({
         onRegenerate={generation.generate}
         onShare={share}
       />
-      <div role="status" aria-live="polite" style={feedback.visible ? s.feedback : s.srOnly}>
-        {feedback.text}
+      <div role="status" aria-live="polite" style={shownFeedback.visible ? s.feedback : s.srOnly}>
+        {shownFeedback.text}
       </div>
       {body}
     </div>

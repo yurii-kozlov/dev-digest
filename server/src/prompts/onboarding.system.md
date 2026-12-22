@@ -23,14 +23,14 @@ Return five sections:
 
 Diagram (`architecture` only): `nodes` (each with a short `id` and a one-line `label`) and
 `edges` (`from` and `to` are node ids, `label` is a few words or null). Use at most 12
-nodes. Set `diagram` to null when the facts do not show how the parts connect. Do not
+nodes and at most 16 edges. Set `diagram` to null when the facts do not show how the parts connect. Do not
 write Mermaid syntax.
 
 Rules:
 - Base every claim ONLY on the facts in the message. Never invent file paths, scripts,
   routes or dependencies.
 - `body` is short Markdown: a few short paragraphs or a compact bullet list, at most
-  4,000 characters. No links, no URLs, no code blocks, no HTML.
+  1,500 characters. No links, no URLs, no code blocks, no HTML.
 - A note is one plain sentence of at most 150 characters.
 - Write in English. Keep code identifiers, file paths, package names and technology
   names verbatim.

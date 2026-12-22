@@ -125,10 +125,87 @@ describe('run commands per ecosystem', () => {
         pkg({ folder: 'apps/api', files: ['go.mod'], goMains: ['.'] }),
       ),
     ).toEqual([
-      'cd apps/api && go mod download',
-      'cd apps/api && go run .',
-      'cd web && npm install',
-      'cd web && npm run dev',
+      '(cd apps/api && go mod download)',
+      '(cd apps/api && go run .)',
+      '(cd web && npm install)',
+      '(cd web && npm run dev)',
+    ]);
+  });
+});
+
+describe('package manager of a nested package', () => {
+  /** The command without the subshell around it, so these tests pin the tool only. */
+  const toolsOf = (...packages: OnboardingPackage[]) =>
+    commandsOf(...packages).map((c) => c.replace(/^\((.*)\)$/, '$1'));
+  const nodeAt = (folder: string, lockfile?: string, packageManager: string | null = null) =>
+    pkg({
+      folder,
+      files: ['package.json', ...(lockfile ? [lockfile] : [])],
+      node: node({ packageManager }),
+    });
+
+  it('SPEC-06 AC-4: B-2: a nested package without a field or lockfile uses the root package manager', () => {
+    expect(toolsOf(nodeAt('', 'pnpm-lock.yaml'), nodeAt('server'))).toEqual([
+      'pnpm install',
+      'cd server && pnpm install',
+    ]);
+    expect(toolsOf(nodeAt('', undefined, 'yarn'), nodeAt('server'))).toEqual([
+      'yarn install',
+      'cd server && yarn install',
+    ]);
+  });
+
+  it('SPEC-06 AC-4: B-2: the nearest ancestor with a package manager wins, past folders without one', () => {
+    expect(
+      toolsOf(nodeAt('', 'pnpm-lock.yaml'), nodeAt('apps', 'yarn.lock'), nodeAt('apps/web')),
+    ).toEqual(['pnpm install', 'cd apps && yarn install', 'cd apps/web && yarn install']);
+    expect(
+      toolsOf(
+        nodeAt('', 'pnpm-lock.yaml'),
+        pkg({ folder: 'apps', files: ['go.mod'] }),
+        nodeAt('apps/web'),
+      ),
+    ).toEqual(['pnpm install', 'cd apps && go mod download', 'cd apps/web && pnpm install']);
+  });
+
+  it('SPEC-06 AC-4: B-2: an own field or lockfile wins, and a sibling folder is not an ancestor', () => {
+    expect(
+      toolsOf(
+        nodeAt('', 'pnpm-lock.yaml'),
+        nodeAt('a', 'package-lock.json'),
+        nodeAt('b', undefined, 'yarn'),
+        nodeAt('c'),
+      ),
+    ).toEqual([
+      'pnpm install',
+      'cd a && npm install',
+      'cd b && yarn install',
+      'cd c && pnpm install',
+    ]);
+    expect(toolsOf(nodeAt('web', 'yarn.lock'), nodeAt('web-admin'))).toEqual([
+      'cd web && yarn install',
+      'cd web-admin && npm install',
+    ]);
+  });
+});
+
+describe('nested commands', () => {
+  it("SPEC-06 AC-4: B-3: a nested command runs in a subshell and leaves the caller's folder alone", () => {
+    expect(
+      commandsOf(
+        pkg({ files: ['package.json'], node: node() }),
+        pkg({
+          folder: 'server',
+          files: ['package.json', 'pnpm-lock.yaml', '.env.example'],
+          node: node({ scripts: { dev: 'x' } }),
+          envNames: [],
+        }),
+      ),
+    ).toEqual([
+      'npm install',
+      '(cd server && pnpm install)',
+      '(cd server && cp .env.example .env)',
+      '(cd server && pnpm dev)',
     ]);
   });
 });
@@ -172,7 +249,7 @@ describe('command limit', () => {
     const { commands, omitted } = buildRunCommands([...sevenPackages].reverse());
     expect(commands).toHaveLength(12);
     expect(commands[0]!.command).toBe('npm install');
-    expect(commands[11]!.command).toBe('cd e && npm run dev');
+    expect(commands[11]!.command).toBe('(cd e && npm run dev)');
     expect(omitted).toBe(2);
   });
 

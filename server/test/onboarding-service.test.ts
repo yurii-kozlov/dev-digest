@@ -3,6 +3,7 @@
  * (SPEC-06 AC-6, AC-11, AC-15, NFR-3, NFR-10).
  */
 import { describe, it, expect } from 'vitest';
+import { tmpdir } from 'node:os';
 import { GenerationRegistry } from '../src/modules/onboarding/application/generation-registry.js';
 import { OnboardingService } from '../src/modules/onboarding/application/onboarding.service.js';
 import type {
@@ -31,7 +32,7 @@ function world(opts: Options = {}) {
   const jobs: GenerationJob[] = [];
   const records: GenerationRecord[] = [];
   const llmTimeouts: number[] = [];
-  const repos = new Map([['r1', { id: 'r1', clonePath: opts.clonePath === undefined ? '/c' : opts.clonePath }]]);
+  const repos = new Map([['r1', { id: 'r1', clonePath: opts.clonePath === undefined ? tmpdir() : opts.clonePath }]]);
   let stored: StoredOnboarding | null = null;
   let llm = opts.llm ?? (async () => good);
   let scheduleError: Error | null = null;

@@ -6,6 +6,7 @@
   "onThisPage": "On this page",
   "retry": "Retry",
   "refreshRepo": "Refresh repo",
+  "cloning": "Cloning the repo. This page updates when the clone is done.",
   "clipboardDenied": "Couldn’t copy: clipboard access was denied.",
   "omitted": "{count, plural, one {# more item is not shown} other {# more items are not shown}}",
   "header": {

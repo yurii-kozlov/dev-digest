@@ -31,16 +31,67 @@ afterEach(() => {
 });
 
 describe('index queue', () => {
-  it('SPEC-06 NFR-3: a second request of the same kind joins the running one', async () => {
-    const log: string[] = [];
-    const first = gate('a', log);
-    const second = gate('b', log);
-    const one = runIndexInTurn('q1', 'resync', first.work);
-    const two = runIndexInTurn('q1', 'resync', second.work);
-    first.finish();
+  /** Work whose n-th start is held until `finish[n]` is called; its result names n. */
+  function numbered() {
+    const finish: Array<() => void> = [];
+    let started = 0;
+    const work = async () => {
+      const n = ++started;
+      await new Promise<void>((resolve) => (finish[n] = resolve));
+      return result(`run ${n}`);
+    };
+    return { work, finish, started: () => started };
+  }
 
-    expect((await one).reason).toBe('a');
-    expect((await two).reason).toBe('a');
+  it('SPEC-06 NFR-3: B-4: requests during a running run share exactly one follow-up run', async () => {
+    const { work, finish, started } = numbered();
+    const first = runIndexInTurn('q1', 'resync', work);
+    await tick();
+    const second = runIndexInTurn('q1', 'resync', work);
+    const third = runIndexInTurn('q1', 'resync', work);
+    await tick();
+    const startedBeforeTheFirstEnded = started();
+    finish[1]!();
+    await first;
+    await tick();
+    const startedAfterTheFirstEnded = started();
+    finish[2]?.();
+    const results = await Promise.all([first, second, third]);
+
+    expect([startedBeforeTheFirstEnded, startedAfterTheFirstEnded]).toEqual([1, 2]);
+    expect(results.map((r) => r.reason)).toEqual(['run 1', 'run 2', 'run 2']);
+    expect(started()).toBe(2);
+  });
+
+  it('SPEC-06 NFR-3: B-4: a request during the follow-up queues another run', async () => {
+    const { work, finish } = numbered();
+    const first = runIndexInTurn('q6', 'resync', work);
+    await tick();
+    const second = runIndexInTurn('q6', 'resync', work);
+    finish[1]!();
+    await first;
+    await tick();
+    const third = runIndexInTurn('q6', 'resync', work);
+    finish[2]?.();
+    await second;
+    await tick();
+    finish[3]?.();
+
+    expect((await second).reason).toBe('run 2');
+    expect((await third).reason).toBe('run 3');
+  });
+
+  it('SPEC-06 NFR-3: B-4: requests made while the run still waits for its turn are merged', async () => {
+    const release = await acquireRepoTurn('q7');
+    const first = gate('a', []);
+    const second = gate('b', []);
+    const one = runIndexInTurn('q7', 'resync', first.work);
+    const two = runIndexInTurn('q7', 'resync', second.work);
+    first.finish();
+    second.finish();
+    release();
+
+    expect([(await one).reason, (await two).reason]).toEqual(['a', 'a']);
     expect(second.work).not.toHaveBeenCalled();
   });
 

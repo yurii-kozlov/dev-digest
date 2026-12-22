@@ -5,7 +5,10 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { realpath } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { realpath, rm } from 'node:fs/promises';
+import { OpenRouterProvider } from '@devdigest/reviewer-core';
 import type { OnboardingState, StructuredRequest, StructuredResult } from '@devdigest/shared';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { captureLogs } from './helpers/log-capture.js';
@@ -15,6 +18,10 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import { MockGitClient } from '../src/adapters/mocks.js';
+import { TiktokenTokenizer } from '../src/adapters/tokenizer/index.js';
+import { acquireRepoTurn } from '../src/modules/repo-intel/index-queue.js';
+import { RepoIntelRepository } from '../src/modules/repo-intel/repository.js';
+import { INDEXER_VERSION } from '../src/modules/repo-intel/constants.js';
 import { ExternalServiceError, InvalidModelOutputError } from '../src/platform/errors.js';
 import { TimeoutError } from '../src/platform/resilience.js';
 import * as t from '../src/db/schema.js';
@@ -39,6 +46,45 @@ const FILES = {
 const KINDS = ['architecture', 'critical_paths', 'run_locally', 'reading_path', 'first_tasks'];
 
 type Behaviour = () => Promise<void>;
+
+/**
+ * An OpenAI-compatible endpoint on localhost that returns `contents` in order (the
+ * last one repeats) and records each request body. The real provider talks to it,
+ * so a repair request is visible.
+ */
+async function chatEndpoint(contents: string[]) {
+  const bodies: Array<{
+    model: string;
+    max_tokens: number;
+    messages: Array<{ content: string }>;
+    response_format: unknown;
+  }> = [];
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => (raw += chunk));
+    req.on('end', () => {
+      bodies.push(JSON.parse(raw));
+      const content = contents[Math.min(bodies.length, contents.length) - 1];
+      res.setHeader('content-type', 'application/json');
+      res.end(
+        JSON.stringify({
+          choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 1, completion_tokens: 1 },
+        }),
+      );
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    bodies,
+    provider: new OpenRouterProvider('test-key', {
+      baseURL: `http://127.0.0.1:${port}/v1`,
+      maxRetries: 0,
+    }),
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
 
 /** Counting model stub: `before` can delay or fail a call. */
 function model() {
@@ -359,6 +405,145 @@ d('onboarding tour (Testcontainers pg)', () => {
       expect(res.json().error.code).toBe('repo_not_cloned');
     }
   });
+
+  async function storedRows(repoId: string) {
+    return pg.handle.db.select().from(t.onboarding).where(eq(t.onboarding.repoId, repoId));
+  }
+
+  it('SPEC-06 AC-13: B-7: a working copy folder that is gone answers 409 and stores nothing', async () => {
+    const { app, llm } = await start();
+    const clone = await realpath(await tempDir());
+    const repo = await insertRepo(pg.handle.db, workspaceId, clone);
+    await rm(clone, { recursive: true, force: true });
+
+    const responses = [await get(app, repo.id), await post(app, repo.id)];
+    await app.container.onboardingJobs.onIdle();
+
+    expect(responses.map((r) => [r.statusCode, r.json().error?.code])).toEqual([
+      [409, 'repo_not_cloned'],
+      [409, 'repo_not_cloned'],
+    ]);
+    expect(await storedRows(repo.id)).toEqual([]);
+    expect(llm.calls).toHaveLength(0);
+  });
+
+  it('SPEC-06 AC-13: B-7: a folder that disappears during a generation stores no skeleton', async () => {
+    const { app } = await start();
+    const clone = await realpath(await tempDir());
+    await writeFiles(clone, FILES);
+    const repo = await insertRepo(pg.handle.db, workspaceId, clone);
+    // The generation waits for the repo's turn while the folder is removed.
+    const release = await acquireRepoTurn(repo.id);
+    releases.push(release);
+    expect((await post(app, repo.id)).statusCode).toBe(202);
+
+    await rm(clone, { recursive: true, force: true });
+    releases.splice(releases.indexOf(release), 1);
+    release();
+    await app.container.onboardingJobs.onIdle();
+
+    expect(await storedRows(repo.id)).toEqual([]);
+  });
+
+  /** A 5,000-file working copy whose index rows are written directly. */
+  async function addLargeRepo() {
+    const paths = Array.from(
+      { length: 5000 },
+      (_, i) => `src/feature-${String(i).padStart(4, '0')}/service.ts`,
+    );
+    const clone = await realpath(await tempDir());
+    for (let i = 0; i < paths.length; i += 250) {
+      await writeFiles(
+        clone,
+        Object.fromEntries(
+          paths
+            .slice(i, i + 250)
+            .map((path, n) => [path, `app.get('/items/${i + n}', handler);\n// TODO: tidy\n`]),
+        ),
+      );
+    }
+    const repo = await insertRepo(pg.handle.db, workspaceId, clone);
+    const index = new RepoIntelRepository(pg.handle.db);
+    await index.upsertIndexState({
+      repoId: repo.id,
+      lastIndexedSha: 'sha-1',
+      indexerVersion: INDEXER_VERSION,
+      status: 'full',
+      filesIndexed: paths.length,
+      filesSkipped: 0,
+      stats: { graphBuilt: true },
+    });
+    await index.replaceFileRank(
+      repo.id,
+      paths.map((filePath, i) => ({
+        filePath,
+        pagerank: 0,
+        hotness: 0,
+        rank: 1 - i / 10_000,
+        percentile: 50,
+      })),
+    );
+    await index.replaceEdges(
+      repo.id,
+      paths.slice(1).map((fromFile) => ({ fromFile, toFile: paths[0]! })),
+    );
+    await index.insertSymbols(
+      paths.slice(0, 100).flatMap((path) =>
+        Array.from({ length: 5 }, (_, n) => ({
+          repoId: repo.id,
+          path,
+          name: `handler${n}`,
+          kind: 'function',
+          line: n + 1,
+          endLine: n + 1,
+          exported: true,
+          signature: `export async function handler${n}(input: CreateItemInput): Promise<ItemResult>`,
+          contentHash: 'h',
+        })),
+      ),
+    );
+    return repo.id;
+  }
+
+  it('SPEC-06 NFR-2: 5,000-file facts give one model request plus at most one repair, each within 16,000 input tokens', async () => {
+    const tokenizer = new TiktokenTokenizer();
+    // Invalid and as long as an answer may be, so the repair request is at its largest.
+    const invalid = JSON.stringify({ wrong: 'lorem ipsum dolor sit amet '.repeat(600) });
+    const valid = JSON.stringify(answer());
+    expect(tokenizer.count(invalid)).toBeGreaterThan(3000);
+    const id = await addLargeRepo();
+
+    for (const [contents, requests, source] of [
+      // The failing case first: afterwards a failure would keep the AI tour (AC-15).
+      [[invalid], 2, 'skeleton'],
+      [[invalid, valid], 2, 'ai'],
+      [[valid], 1, 'ai'],
+    ] as const) {
+      const endpoint = await chatEndpoint([...contents]);
+      try {
+        const app = await buildApp({
+          config: config(),
+          db: pg.handle.db,
+          overrides: { git: new MockGitClient(), llm: { openrouter: endpoint.provider } },
+        });
+        apps.push(app);
+
+        const after = await generate(app, id);
+
+        expect(endpoint.bodies).toHaveLength(requests);
+        expect(after.tour).toMatchObject({ source, index: { files_indexed: 5000 } });
+        for (const body of endpoint.bodies) {
+          const input =
+            body.messages.reduce((sum, m) => sum + tokenizer.count(m.content), 0) +
+            tokenizer.count(JSON.stringify(body.response_format));
+          expect(input).toBeLessThanOrEqual(16_000);
+          expect(body).toMatchObject({ model: 'deepseek/deepseek-v4-flash', max_tokens: 4000 });
+        }
+      } finally {
+        await endpoint.close();
+      }
+    }
+  }, 120_000);
 
   it('SPEC-06 NFR-4: a repo of another workspace and an unknown repo answer 404 not_found', async () => {
     const { app, llm } = await start();

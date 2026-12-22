@@ -2,6 +2,7 @@
  * Pure rules behind the onboarding facts (SPEC-06 AC-1 to AC-3). No I/O: the
  * result depends only on the input, and input order does not matter.
  */
+import { nodePackageManager } from '../../_shared/node-package-manager.js';
 import type {
   OnboardingCriticalPath,
   OnboardingPackage,
@@ -197,12 +198,6 @@ const PYTHON_FRAMEWORKS: ReadonlyArray<[string, string]> = [
   ['fastapi', 'FastAPI'],
 ];
 
-const NODE_LOCKFILES: ReadonlyArray<[string, string]> = [
-  ['pnpm-lock.yaml', 'pnpm'],
-  ['yarn.lock', 'yarn'],
-  ['package-lock.json', 'npm'],
-];
-
 const PYTHON_TOOLS: ReadonlyArray<[string, string]> = [
   ['uv.lock', 'uv'],
   ['poetry.lock', 'poetry'],
@@ -211,13 +206,10 @@ const PYTHON_TOOLS: ReadonlyArray<[string, string]> = [
   ['pyproject.toml', 'pip'],
 ];
 
-function packageManagersOf(pkg: OnboardingPackage): string[] {
+function packageManagersOf(pkg: OnboardingPackage, packages: OnboardingPackage[]): string[] {
   const has = (file: string) => pkg.files.includes(file);
   const out: string[] = [];
-  if (pkg.node) {
-    const lock = NODE_LOCKFILES.find(([file]) => has(file));
-    out.push(pkg.node.packageManager ?? lock?.[1] ?? 'npm');
-  }
+  if (pkg.node) out.push(nodePackageManager(pkg, packages));
   const python = PYTHON_TOOLS.find(([file]) => has(file));
   if (python) out.push(python[1]);
   if (has('go.mod')) out.push('go modules');
@@ -245,7 +237,7 @@ export function detectStack(sourcePaths: string[], packages: OnboardingPackage[]
       .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
       .map(([language]) => language),
     frameworks: [...new Set(packages.flatMap(frameworksOf))].sort(compareText),
-    packageManagers: [...new Set(packages.flatMap(packageManagersOf))].sort(compareText),
+    packageManagers: [...new Set(packages.flatMap((pkg) => packageManagersOf(pkg, packages)))].sort(compareText),
   };
 }
 

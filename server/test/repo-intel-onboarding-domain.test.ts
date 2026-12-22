@@ -1,6 +1,7 @@
 /** Reading-path order and critical paths: SPEC-06 AC-2, AC-3, NFR-9. */
 import { describe, it, expect } from 'vitest';
 import {
+  detectStack,
   orderRankedFiles,
   selectCriticalPaths,
   type RankedFilesInput,
@@ -150,5 +151,18 @@ describe('critical paths', () => {
       { path: 'src/routes.ts', reason: '2 HTTP routes' },
       { path: 'src/log.ts', reason: 'imported by 1 file' },
     ]);
+  });
+});
+
+describe('stack of a workspace', () => {
+  it('SPEC-06 AC-1: B-2: does not list npm for a nested package that inherits pnpm', () => {
+    const stack = detectStack(
+      [],
+      [
+        pkg({ files: ['package.json', 'pnpm-lock.yaml'], node: node() }),
+        pkg({ folder: 'server', files: ['package.json'], node: node() }),
+      ],
+    );
+    expect(stack.packageManagers).toEqual(['pnpm']);
   });
 });

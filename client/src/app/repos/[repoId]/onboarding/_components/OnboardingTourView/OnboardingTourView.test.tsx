@@ -577,3 +577,104 @@ describe("Onboarding Tour route (SPEC-07)", () => {
     expect(api.of("POST")).toHaveLength(0);
   });
 });
+
+describe("Onboarding Tour page: refreshing a repo that is not cloned (SPEC-07)", () => {
+  /** POST /refresh only queues the clone: reads keep failing until `finishClone`. */
+  const queuedClone = () => {
+    let cloned = false;
+    const { api } = setup({
+      get: () => (cloned ? ok(none()) : fail(409, "repo_not_cloned")),
+      routes: { "POST /repos/r1/refresh": () => ok({}) },
+    });
+    return { api, reads: () => api.of("GET", BASE).length, finishClone: () => void (cloned = true) };
+  };
+  /** Advances in steps so that React can schedule the next timer between them. */
+  const wait = async (seconds: number, step = 1) => {
+    for (let passed = 0; passed < seconds; passed += step) await tick(step * 1000);
+  };
+  /** A live region with text that is also on screen, not only for screen readers. */
+  const shownStatuses = () =>
+    screen
+      .queryAllByRole("status")
+      .filter((el) => el.textContent!.trim() !== "" && !(el.style.position === "absolute" && el.style.width === "1px"));
+
+  it("SPEC-07 AC-12: B-1: after 'Refresh repo' the page says it is waiting and shows the tour state once the clone is done", async () => {
+    fakeClock();
+    const { api, reads, finishClone } = queuedClone();
+    await tick(0);
+    fireEvent.click(button("Refresh repo"));
+    await tick(0);
+    const afterRefresh = reads();
+
+    await wait(20);
+    expect(reads()).toBeGreaterThan(afterRefresh);
+    expect(shownStatuses()).not.toHaveLength(0);
+
+    finishClone();
+    await wait(30);
+    expect(button("Generate onboarding tour")).toBeInTheDocument();
+    expect(screen.queryByText("Repo not cloned yet")).not.toBeInTheDocument();
+    expect(api.of("POST", "/repos/r1/refresh")).toHaveLength(1);
+  });
+
+  it("SPEC-07 AC-12: B-1: a clone that never finishes is given up on and 'Refresh repo' is offered again", async () => {
+    fakeClock();
+    const { api, reads } = queuedClone();
+    await tick(0);
+    fireEvent.click(button("Refresh repo"));
+    await tick(0);
+    const afterRefresh = reads();
+    await wait(20);
+    expect(reads()).toBeGreaterThan(afterRefresh);
+
+    await wait(30 * 60, 5);
+    const atLimit = reads();
+    await wait(120, 5);
+    expect(reads()).toBe(atLimit);
+    expect(button("Refresh repo")).toBeEnabled();
+    fireEvent.click(button("Refresh repo"));
+    await tick(0);
+    expect(api.of("POST", "/repos/r1/refresh")).toHaveLength(2);
+  });
+});
+
+describe("Onboarding Tour page: keyboard order (SPEC-07)", () => {
+  it("SPEC-07 NFR-2: V-3: controls are tabbed in reading order, with no positive tabindex", async () => {
+    const file = (path: string) => ({ path, command: null, text: "why" });
+    const full = tour(
+      {},
+      {
+        architecture: { links: [{ label: "app", path: "src/app.ts" }] },
+        critical_paths: { items: [file("src/core.ts")] },
+        run_locally: { items: [{ path: null, command: "pnpm install", text: "" }] },
+        reading_path: { items: [file("src/main.ts")] },
+        first_tasks: { items: [file("src/todo.ts")] },
+      },
+    );
+    const { container } = setup({ get: () => ok(state({ tour: full })) });
+    await screen.findByRole("heading", { name: TITLES.architecture });
+
+    // Without positive tabindex, the tab order is the DOM order of the focusable controls.
+    expect(Array.from(container.querySelectorAll<HTMLElement>("[tabindex]")).filter((el) => el.tabIndex > 0)).toEqual([]);
+    const tabOrder = Array.from(
+      container.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]"),
+    )
+      .filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && !el.closest("[hidden]"))
+      .map((el) => el.getAttribute("aria-label") ?? el.textContent!.trim());
+    expect(tabOrder).toEqual([
+      "Regenerate",
+      "Share link",
+      ...Object.values(TITLES),
+      TITLES.architecture,
+      "src/app.ts",
+      TITLES.critical_paths,
+      "Open src/core.ts on GitHub",
+      TITLES.run_locally,
+      "Copy pnpm install",
+      TITLES.reading_path,
+      "src/main.ts",
+      TITLES.first_tasks,
+      "src/todo.ts",
+    ]);
+  });
+});

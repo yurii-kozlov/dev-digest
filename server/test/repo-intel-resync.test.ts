@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { graphState } from '../src/modules/repo-intel/domain/graph-state.js';
 import { RepoIntelService } from '../src/modules/repo-intel/service.js';
 import { MockGitClient } from '../src/adapters/mocks.js';
+import { acquireRepoTurn } from '../src/modules/repo-intel/index-queue.js';
 import { INDEXER_VERSION } from '../src/modules/repo-intel/constants.js';
 import type { RepoIntelRepository } from '../src/modules/repo-intel/repository.js';
 import type { IndexState } from '../src/modules/repo-intel/types.js';
@@ -202,7 +203,7 @@ describe('resync rebuild of an unusable index', () => {
     } as unknown as Container;
     const service = new RepoIntelService(container);
     (service as unknown as { repo: RepoIntelRepository }).repo = repo;
-    return { service, rebuilds, state: () => current };
+    return { service, rebuilds, git, state: () => current };
   }
 
   const older = { status: 'full' as const, stats: { edgesWritten: 0 } };
@@ -258,11 +259,45 @@ describe('resync rebuild of an unusable index', () => {
     }
   });
 
-  it('SPEC-06 NFR-3: two re-index requests at once run one rebuild', async () => {
+  it('SPEC-06 NFR-3: two re-index requests that wait for the repo run one rebuild', async () => {
     const { service, rebuilds } = setup(failed, { graphFails: true });
+    const release = await acquireRepoTurn('r1');
 
-    await Promise.all([service.resyncRepo('r1'), service.resyncRepo('r1')]);
+    const both = [service.resyncRepo('r1'), service.resyncRepo('r1')];
+    release();
+    await Promise.all(both);
 
     expect(rebuilds.n).toBe(1);
+  });
+
+  it('SPEC-06 NFR-3: B-4: a re-index requested after a push during a running one indexes that commit', async () => {
+    const { service, state, git } = setup({ status: 'full', stats: { graphBuilt: true } }, {
+      diff: ['README.md'],
+    });
+    let origin = 'sha-2';
+    let workingCopy = 'sha-1';
+    let open!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const running = new Promise<void>((resolve) => (entered = resolve));
+    let syncs = 0;
+    git.sync = async () => {
+      workingCopy = origin;
+      if (++syncs === 1) {
+        entered();
+        await gate;
+      }
+      return { head: workingCopy };
+    };
+    git.currentHead = async () => workingCopy;
+
+    const first = service.resyncRepo('r1');
+    await running;
+    origin = 'sha-3';
+    const second = service.resyncRepo('r1');
+    open();
+    await Promise.all([first, second]);
+
+    expect(state().lastIndexedSha).toBe('sha-3');
   });
 });

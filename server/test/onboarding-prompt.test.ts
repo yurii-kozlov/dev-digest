@@ -139,6 +139,49 @@ describe('tour prompt', () => {
   });
 });
 
+describe('tour answer size', () => {
+  it('SPEC-06 NFR-2: B-8: an answer at every length the prompt states fits into 4,000 output tokens', async () => {
+    const req = await promptFor(facts());
+    const system = (req.messages.find((m) => m.role === 'system')!.content as string).replace(
+      /\s+/g,
+      ' ',
+    );
+    const stated = (pattern: RegExp) => Number(pattern.exec(system)?.[1]?.replace(/,/g, ''));
+    const bodyChars = stated(/`body` is [^-]*?at most ([\d,]+) characters/);
+    const noteChars = stated(/A note is [^-]*?at most ([\d,]+) characters/);
+    const linkCount = stated(/up to (\d+) files/);
+    const nodeCount = stated(/at most (\d+) nodes/);
+    const edgeCount = stated(/at most (\d+) edges/) || nodeCount;
+    for (const n of [bodyChars, noteChars, linkCount, nodeCount]) expect(n).toBeGreaterThan(0);
+
+    const prose =
+      'The service reads each request, validates it against a schema and passes it to a use case. ' +
+      'Results are stored in Postgres through a repository in `src/modules/reviews/repository.ts`. ';
+    const text = (chars: number) => prose.repeat(Math.ceil(chars / prose.length)).slice(0, chars);
+    const list = <T>(length: number, item: (i: number) => T) => Array.from({ length }, (_, i) => item(i));
+    // The note counts are the list limits of a tour (NFR-8).
+    const notes = (count: number) =>
+      list(count, (i) => ({ ref: `src/modules/feature-${i}/service.ts`, text: text(noteChars) }));
+    const section = (count: number) => ({ body: text(bodyChars), notes: notes(count) });
+    const largest = answer({
+      architecture: {
+        body: text(bodyChars),
+        links: list(linkCount, (i) => ({ ref: `src/modules/feature-${i}/routes.ts`, text: text(40) })),
+        diagram: {
+          nodes: list(nodeCount, (i) => ({ id: `n${i}`, label: text(30) })),
+          edges: list(edgeCount, (i) => ({ from: `n${i}`, to: `n${(i + 1) % nodeCount}`, label: text(20) })),
+        },
+      },
+      critical_paths: section(6),
+      run_locally: section(12),
+      reading_path: section(8),
+      first_tasks: section(5),
+    });
+
+    expect(tokenizer.count(JSON.stringify(largest))).toBeLessThanOrEqual(4000);
+  });
+});
+
 describe('tour model call', () => {
   it('SPEC-06 NFR-2: uses the Onboarding Tour default model and accepts an answer after 70 s', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });

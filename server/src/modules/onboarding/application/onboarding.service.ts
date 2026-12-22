@@ -140,6 +140,8 @@ export class OnboardingService {
     // A failed generation replaces nothing while an AI tour exists (AC-15).
     const previous = reason === null ? null : await store.load(repoId);
     const kept = previous?.tour.source === 'ai' ? previous.tour : null;
+    // The working copy may have gone during the run: then nothing is stored.
+    if (!(await store.findRepo(workspaceId, repoId))?.clonePath) return;
     if (!registry.isCurrent(repoId, token)) return;
     await store.save(
       repoId,

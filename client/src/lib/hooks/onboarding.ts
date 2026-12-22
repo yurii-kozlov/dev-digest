@@ -8,18 +8,22 @@ import type { OnboardingState } from "@devdigest/shared";
 
 /** How often the state is re-read while a generation runs. */
 const GENERATION_POLL_MS = 2000;
+/** How often the state is re-read while a queued clone is awaited. */
+const CLONE_POLL_MS = 3000;
 
 export const onboardingKeys = {
   state: (repoId: string) => ["onboarding", repoId] as const,
 };
 
-export function useOnboarding(repoId: string) {
+export function useOnboarding(repoId: string, { awaitingClone = false } = {}) {
   return useQuery({
     queryKey: onboardingKeys.state(repoId),
     queryFn: () => api.get<OnboardingState>(`/repos/${repoId}/onboarding`),
     retry: false,
-    refetchInterval: (query) =>
-      query.state.data?.state === "generating" ? GENERATION_POLL_MS : false,
+    refetchInterval: (query) => {
+      if (query.state.data?.state === "generating") return GENERATION_POLL_MS;
+      return awaitingClone ? CLONE_POLL_MS : false;
+    },
   });
 }
 

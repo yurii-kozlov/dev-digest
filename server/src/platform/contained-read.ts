@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve, sep } from 'node:path';
 
 /** Upper bound for a single file read off a checkout (sources, configs, docs). */
@@ -33,6 +33,16 @@ export async function readContainedFile(
     return await readFile(real, 'utf8');
   } catch {
     return null;
+  }
+}
+
+/** Whether a checkout folder exists and can be listed. */
+export async function isReadableDir(path: string): Promise<boolean> {
+  try {
+    await readdir(path);
+    return true;
+  } catch {
+    return false;
   }
 }
 

@@ -11,7 +11,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RepoRef } from '@devdigest/shared';
 import { extractEndpoints } from '../../../adapters/codeindex/extract.js';
-import { readContainedFile } from '../../../platform/contained-read.js';
+import { isReadableDir, readContainedFile } from '../../../platform/contained-read.js';
 import type { Container } from '../../../platform/container.js';
 import { EXCLUDED_DIRS, MAX_FILE_SIZE } from '../constants.js';
 import {
@@ -127,6 +127,26 @@ async function walkTree(root: string): Promise<Tree> {
   return tree;
 }
 
+/** The working copy still exists and can be listed. */
+export function hasWorkingCopy(clonePath: string): Promise<boolean> {
+  return isReadableDir(clonePath);
+}
+
+const SERVER_FRAMEWORK_IMPORT =
+  /(?:\bfrom|\brequire\s*\(|\bimport\s*\()\s*['"](?:fastify(?:-[^'"]+)?|@fastify\/[^'"]+|express)['"]/;
+const API_VERB_CALL = /\bapi\.(?=(?:get|post|put|patch|delete|options|head)\s*[<(])/gi;
+
+/**
+ * Routes this file registers. Stricter than `extractEndpoints` alone, which also
+ * reports API client calls (`api.get`) and settings reads (`app.get('port')`).
+ */
+function serverRoutes(content: string): string[] {
+  const source = SERVER_FRAMEWORK_IMPORT.test(content)
+    ? content
+    : content.replace(API_VERB_CALL, 'client.');
+  return extractEndpoints(source).filter((route) => route.split(' ')[1]?.startsWith('/'));
+}
+
 interface SourceFacts {
   routes: OnboardingRoute[];
   todos: { items: OnboardingTodo[]; total: number };
@@ -154,7 +174,7 @@ async function scanSources(root: string, sources: string[]): Promise<SourceFacts
         if (facts.todos.items.length < MAX_TODOS) facts.todos.items.push({ path, ...todo });
       }
       if (!isTestPath(path)) {
-        for (const route of extractEndpoints(content)) facts.routes.push({ file: path, route });
+        for (const route of serverRoutes(content)) facts.routes.push({ file: path, route });
       }
       if (path.endsWith('.go') && !isTestPath(path) && /^package main\b/m.test(content)) {
         const slash = path.lastIndexOf('/');

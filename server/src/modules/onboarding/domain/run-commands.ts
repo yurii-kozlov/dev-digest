@@ -3,6 +3,7 @@
  * from manifest facts only; no command of the analysed repo is run. A command
  * that would carry an unsafe name is left out (NFR-5).
  */
+import { nodePackageManager } from '../../_shared/node-package-manager.js';
 import type { OnboardingPackage } from '../../repo-intel/index.js';
 import { compareText, MAX_COMMANDS } from './limits.js';
 
@@ -35,28 +36,15 @@ function first<T>(candidates: ReadonlyArray<T>, present: (candidate: T) => boole
 
 // ---- Node ------------------------------------------------------------------
 
-function nodePackageManager(pkg: OnboardingPackage): string {
-  const lockfile = first(
-    [
-      ['pnpm-lock.yaml', 'pnpm'],
-      ['yarn.lock', 'yarn'],
-      ['package-lock.json', 'npm'],
-    ] as const,
-    ([file]) => pkg.files.includes(file),
-  );
-  return pkg.node?.packageManager ?? lockfile?.[1] ?? 'npm';
+function nodeInstall(pkg: OnboardingPackage, pm: string): string | null {
+  return pkg.node ? `${pm} install` : null;
 }
 
-function nodeInstall(pkg: OnboardingPackage): string | null {
-  return pkg.node ? `${nodePackageManager(pkg)} install` : null;
-}
-
-function nodeStart(pkg: OnboardingPackage): string | null {
+function nodeStart(pkg: OnboardingPackage, pm: string): string | null {
   const scripts = pkg.node?.scripts;
   if (!scripts) return null;
   const script = first(['dev', 'start'], (name) => Object.hasOwn(scripts, name));
   if (!script) return null;
-  const pm = nodePackageManager(pkg);
   return pm === 'pnpm' || pm === 'yarn' ? `${pm} ${script}` : `${pm} run ${script}`;
 }
 
@@ -116,8 +104,8 @@ function services(pkg: OnboardingPackage): string | null {
 // ---- Assembly --------------------------------------------------------------
 
 /** One package's commands: install, environment, services, start. */
-function packageCommands(pkg: OnboardingPackage): RunCommand[] {
-  if (!isSafeFolder(pkg.folder)) return [];
+function packageCommands(pkg: OnboardingPackage, pm: string): RunCommand[] {
+  if (!isSafeFolder(pkg.folder) || !isSafeName(pm)) return [];
   const plain = (commands: Array<string | null>): RunCommand[] =>
     commands.flatMap((command) => (command ? [{ command, comment: '' }] : []));
 
@@ -127,11 +115,11 @@ function packageCommands(pkg: OnboardingPackage): RunCommand[] {
   const install = makeInstall
     ? [makeInstall]
     : [
-        nodeInstall(pkg),
+        nodeInstall(pkg, pm),
         pythonInstall(pkg)?.command ?? null,
         pkg.files.includes('go.mod') ? 'go mod download' : null,
       ];
-  const start = makeStart ? [makeStart] : [nodeStart(pkg), pythonStart(pkg), goStart(pkg)];
+  const start = makeStart ? [makeStart] : [nodeStart(pkg, pm), pythonStart(pkg), goStart(pkg)];
   const env = environment(pkg);
 
   const commands = [
@@ -141,7 +129,8 @@ function packageCommands(pkg: OnboardingPackage): RunCommand[] {
     ...plain(start),
   ];
   if (!pkg.folder) return commands;
-  return commands.map((c) => ({ ...c, command: `cd ${pkg.folder} && ${c.command}` }));
+  // A subshell, so a copied command leaves the caller's folder alone.
+  return commands.map((c) => ({ ...c, command: `(cd ${pkg.folder} && ${c.command})` }));
 }
 
 /** Root first, then folders by path; the limit is filled by whole packages. */
@@ -149,7 +138,7 @@ export function buildRunCommands(packages: OnboardingPackage[]): RunCommands {
   const commands: RunCommand[] = [];
   let omitted = 0;
   for (const pkg of [...packages].sort((a, b) => compareText(a.folder, b.folder))) {
-    const own = packageCommands(pkg);
+    const own = packageCommands(pkg, nodePackageManager(pkg, packages));
     if (omitted > 0 || commands.length + own.length > MAX_COMMANDS) omitted += own.length;
     else commands.push(...own);
   }

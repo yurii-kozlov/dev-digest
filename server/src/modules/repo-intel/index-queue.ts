@@ -15,7 +15,7 @@ export type ReleaseTurn = () => void;
 interface Lane {
   busy: boolean;
   waiters: Array<() => void>;
-  /** Index runs already running or waiting, by kind. */
+  /** Index runs that have not started their work yet, by kind. */
   runs: Map<IndexRunKind, Promise<IndexResult>>;
 }
 
@@ -68,7 +68,11 @@ export function acquireRepoTurn(repoId: string, maxWaitMs?: number): Promise<Rel
   });
 }
 
-/** Run index work in turn; a second request of the same kind joins the first. */
+/**
+ * Run index work in turn. A request joins a run of the same kind that has not
+ * started yet; one made during a running run queues a follow-up, because the
+ * running one may have missed newer commits.
+ */
 export function runIndexInTurn(
   repoId: string,
   kind: IndexRunKind,
@@ -80,10 +84,10 @@ export function runIndexInTurn(
 
   const run = (async () => {
     const release = await acquireRepoTurn(repoId);
+    lane.runs.delete(kind);
     try {
       return await work();
     } finally {
-      lane.runs.delete(kind);
       release();
     }
   })();

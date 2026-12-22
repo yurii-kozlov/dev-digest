@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { OnboardingState, OnboardingTour } from '@devdigest/shared';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
+import { isReadableDir } from '../../../platform/contained-read.js';
 import type { RepoRepository } from '../../repos/index.js';
 import type {
   OnboardingRepoRef,
@@ -27,7 +28,10 @@ export class OnboardingRepository implements OnboardingStore {
 
   async findRepo(workspaceId: string, repoId: string): Promise<OnboardingRepoRef | undefined> {
     const repo = await this.repos.getById(workspaceId, repoId);
-    return repo && { id: repo.id, clonePath: repo.clonePath };
+    if (!repo) return undefined;
+    // A folder that is gone or unreadable is no working copy (SPEC-06 AC-13).
+    const present = repo.clonePath !== null && (await isReadableDir(repo.clonePath));
+    return { id: repo.id, clonePath: present ? repo.clonePath : null };
   }
 
   /** Callers check the repo's workspace with `findRepo` first. */
