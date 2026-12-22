@@ -56,6 +56,8 @@ status() { # status <file> <how to refresh>
 [ "${1:-}" = "--status" ] && status "$OUT" "./scripts/verify-all.sh"
 [ "${1:-}" = "--status-quick" ] && status "$QUICK_OUT" "./scripts/verify-all.sh --quick"
 
+# Asserts a 300 ms limit, so it runs alone: with every suite in parallel it measures the load.
+TIMED_IT=project-context-run.it.test.ts
 RUN_IT=0
 QUICK=0
 PKGS=()
@@ -153,7 +155,8 @@ full_checks() {
         run server server "pnpm exec vitest run --exclude '**/*.it.test.ts'"
         if [ $RUN_IT -eq 1 ]; then
           if docker info >/dev/null 2>&1; then
-            run server server "TESTCONTAINERS_RYUK_DISABLED=true pnpm exec vitest run .it.test"
+            run server server "TESTCONTAINERS_RYUK_DISABLED=true pnpm exec vitest run .it.test --exclude '**/$TIMED_IT'"
+            run server server "TESTCONTAINERS_RYUK_DISABLED=true pnpm exec vitest run test/$TIMED_IT"
           else
             jq -n '{package:"server", command:"vitest run .it.test", exit:null, tail:"skipped: Docker is not running"}' >>"$RESULTS"
           fi
