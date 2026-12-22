@@ -7,9 +7,11 @@ import { api } from "../api";
 import type { SmartDiffResponse } from "@devdigest/shared";
 
 export const smartDiffKeys = {
+  /** Prefix of every Smart Diff query of a PR, for invalidation. */
+  all: (prId: string | null | undefined) => ["smart-diff", prId] as const,
   /** Includes the latest review id so a new review refetches the finding lines. */
   detail: (prId: string | null | undefined, reviewId?: string | null) =>
-    ["smart-diff", prId, reviewId ?? null] as const,
+    [...smartDiffKeys.all(prId), reviewId ?? null] as const,
 };
 
 /** PR files grouped by role, with the line numbers of the latest review's findings. */

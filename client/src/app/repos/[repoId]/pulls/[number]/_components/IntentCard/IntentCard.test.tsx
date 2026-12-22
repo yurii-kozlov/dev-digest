@@ -3,6 +3,7 @@ import { render, screen, cleanup, within, fireEvent } from "@testing-library/rea
 import { NextIntlClientProvider } from "next-intl";
 import type { PrIntent } from "@devdigest/shared";
 import intent from "../../../../../../../../messages/en/intent.json";
+import brief from "../../../../../../../../messages/en/brief.json";
 
 const classifyMutate = vi.fn();
 const refetch = vi.fn();
@@ -36,10 +37,10 @@ const FULL: PrIntent = {
   created_at: "2026-01-01T00:00:00.000Z",
 };
 
-function renderCard() {
+function renderCard(slots: { riskAreas?: React.ReactNode; riskPlaceholder?: React.ReactNode } = {}) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ intent }}>
-      <IntentCard prId="p1" />
+    <NextIntlClientProvider locale="en" messages={{ intent, brief }}>
+      <IntentCard prId="p1" {...slots} />
     </NextIntlClientProvider>,
   );
 }
@@ -106,5 +107,42 @@ describe("IntentCard", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Could not load the PR intent.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("IntentCard risk areas", () => {
+  const RISKS = <p>brief risks</p>;
+  const PLACEHOLDER = <p>risk placeholder</p>;
+
+  it("AC-5: without brief risks shows the intent's own phrases under Risk areas", () => {
+    queryState = { data: { intent: FULL }, isLoading: false, isError: false };
+    renderCard({ riskPlaceholder: PLACEHOLDER });
+    expect(screen.getByText("Risk areas")).toBeInTheDocument();
+    expect(screen.getByText("Public API contract")).toBeInTheDocument();
+    expect(screen.queryByText("risk placeholder")).not.toBeInTheDocument();
+  });
+
+  it("AC-4: brief risks replace the intent's phrases", () => {
+    queryState = { data: { intent: FULL }, isLoading: false, isError: false };
+    renderCard({ riskAreas: RISKS });
+    expect(screen.getByText("brief risks")).toBeInTheDocument();
+    expect(screen.queryByText("Public API contract")).not.toBeInTheDocument();
+    expect(screen.queryByText("Risk areas")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["empty", { data: { intent: null }, isLoading: false, isError: false }],
+    ["loading", { data: undefined, isLoading: true, isError: false }],
+    ["error", { data: undefined, isLoading: false, isError: true }],
+  ])("EC-2: shows brief risks below the card's %s state", (_name, state) => {
+    queryState = state;
+    renderCard({ riskAreas: RISKS });
+    expect(screen.getByText("brief risks")).toBeInTheDocument();
+  });
+
+  it("NFR-1: shows the placeholder while there are neither risks nor phrases", () => {
+    queryState = { data: { intent: { ...FULL, risk_areas: [] } }, isLoading: false, isError: false };
+    renderCard({ riskPlaceholder: PLACEHOLDER });
+    expect(screen.getByText("risk placeholder")).toBeInTheDocument();
   });
 });

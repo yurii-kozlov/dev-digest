@@ -5,7 +5,6 @@
   "classifying": "Classifying…",
   "inScope": "In scope",
   "outOfScope": "Out of scope",
-  "riskAreas": "Risk areas",
   "stale": "Stale",
   "staleHint": "PR head moved since classification",
   "confidence": {
