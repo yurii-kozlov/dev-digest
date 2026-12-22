@@ -48,6 +48,10 @@ Plan: .claude/plans/<slug>.md
 | ID | Severity | File:line | Rule / requirement | Evidence | Fix | Done when |
 |---|---|---|---|---|---|---|
 <rows>
+For each fix, list what relied on the old behaviour (callers, UI states, other jobs) and check
+it still works: stale cached data with an error, a second run at the same time, a missing or
+half-written file, a killed process, a narrow window. Report this list per fix; a side effect
+you cannot fix within the item is a finding to report, not to hide.
 If a fix would change behaviour, an API or a plan Decision, or needs a dependency: do not do
 it, report it as blocked with the reason.
 ```
@@ -90,6 +94,7 @@ Items met in round <r-1> stay met unless a file in their evidence changed:
 Re-verify: every not met / partially met / not verifiable item below, plus every met item
 whose evidence file is in that list. Copy the rest as "met (round <r-1>)".
 <previous matrix rows that are not met / partially met / not verifiable>
+Rows that were `deviation` in an earlier round (keep the label): <IDs from state.deviation_rows | none>
 ```
 
 ## S6 — doc-writer

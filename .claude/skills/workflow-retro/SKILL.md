@@ -44,7 +44,8 @@ python3 .claude/skills/workflow-retro/scripts/collect.py <sessions> [--since …
 - stdout = `summary` + `timeline`; the full file has per-agent blocks. Read one agent with
   `… --agent N` (same session args). **Do not** read `metrics.json` or raw transcripts
   whole: they are large. To look at one moment, `grep` the agent's transcript (`file` in its block).
-- `summary.tokens_*.unpriced_requests > 0` → a model is missing from
+- `summary.tokens_*.unpriced_requests > 0`, or `summary.pricing.guessed_models` not empty
+  (priced as an older version, so the cost is wrong) → a model is missing from
   `references/pricing.json`. Say so; update the file only from the source page it names.
 
 ### 2. Workflow artifacts (if present)

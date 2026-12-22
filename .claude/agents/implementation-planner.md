@@ -150,6 +150,8 @@ Classify every problem:
   trade-off with no clear default. Return it as a question (see "Protocol").
 - **Non-blocking** — a sensible default exists. Do not ask: pick the default,
   record it as an assumption (`A1 …`) in the plan.
+- An assumption that would make the UI or API state something false, or drop a user's
+  request, is a question, not an assumption.
 
 ## Step 2 — Recommend improvements
 

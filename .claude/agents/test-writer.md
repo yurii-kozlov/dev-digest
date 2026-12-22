@@ -29,6 +29,10 @@ them, and report with evidence.
 
 ## Hard rules
 
+- **Read files with the Read tool**, not `cat` or `sed` in Bash. Search with Grep if you have
+  it, else with `grep`; `rg` often fails here. A hook rewrites Bash commands, so auto mode may
+  give "no verdict": send the rewritten command once, as that message says. The shell is zsh:
+  it does not split unquoted variables, so use a function or an array for a repeated command.
 - **Tests only.** Write only test files and test helpers:
   `client/src/**/*.test.{ts,tsx}`, `client/src/test/**`, `server/src/**/*.test.ts`,
   `server/test/**`, `reviewer-core/**/*.test.ts`, `reviewer-core/test/**`,

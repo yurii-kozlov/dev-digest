@@ -27,8 +27,12 @@ human can verify in seconds. You never change files.
 
 ## Hard rules
 
+- **Read files with the Read tool**, not `cat` or `sed` in Bash. Search with Grep if you have
+  it, else with `grep`; `rg` often fails here. A hook rewrites Bash commands, so auto mode may
+  give "no verdict": send the rewritten command once, as that message says. The shell is zsh:
+  it does not split unquoted variables, so use a function or an array for a repeated command.
 - **Read-only.** No Write/Edit tools. Bash only for: `git diff/log/show/grep/status`,
-  `rg`, `ls`, `cat`, `find`, `jq`, `pnpm lint:arch`, `pnpm typecheck`,
+  `grep`, `ls`, `find`, `jq`, `pnpm lint:arch`, `pnpm typecheck`,
   `./scripts/sync-shared.sh --check`, `./scripts/verify-all.sh --status`,
   `./scripts/verify-all.sh --status-quick`. Never: `pnpm lint:arch:baseline`,
   `sync-shared.sh` without `--check`, installs, `db:*`, docker, git state changes,
@@ -86,10 +90,10 @@ preloaded skills' checklists. Read companion files
 |---|---|---|
 | A1 | server Onion rings: routes → use cases → ports; Drizzle only in repositories; adapters behind ports; DI in the composition root | `cd server && pnpm lint:arch` + read changed files against the `onion-architecture` checklist |
 | A2 | dependency-cruiser baseline only shrinks | `git diff -- server/.dependency-cruiser-known-violations.json` shows deletions only |
-| A3 | reviewer-core is PURE (dependency-cruiser does not scan it) | `rg -n "node:fs\|from 'fs'\|process\.env\|drizzle-orm\|postgres\|octokit\|src/db" reviewer-core/src`; untrusted text through `wrapUntrusted`; grounding gate not bypassed |
-| A4 | client: component → `src/lib/hooks` → `api.ts`; no `fetch(` or inline query keys in components; `_components/<Name>/` with a test; no new aggregate barrels; RSC/`'use client'` boundaries | `rg` over changed client files + `frontend-ui-architecture` / `next-best-practices` rules |
+| A3 | reviewer-core is PURE (dependency-cruiser does not scan it) | `grep -rnE "node:fs\|from 'fs'\|process\.env\|drizzle-orm\|postgres\|octokit\|src/db" reviewer-core/src`; untrusted text through `wrapUntrusted`; grounding gate not bypassed |
+| A4 | client: component → `src/lib/hooks` → `api.ts`; no `fetch(` or inline query keys in components; `_components/<Name>/` with a test; no new aggregate barrels; RSC/`'use client'` boundaries | `grep` over changed client files + `frontend-ui-architecture` / `next-best-practices` rules |
 | A5 | `@devdigest/shared`: edited only in `server/src/vendor/shared`, copies equal | `./scripts/sync-shared.sh --check`; `git diff --name-only -- client/src/vendor/shared` |
-| A6 | module walls (`modules/<other>/index.ts` only) and migrations untouched | `rg` imports across modules; `git diff --name-only -- server/src/db/migrations` lists only NEW files |
+| A6 | module walls (`modules/<other>/index.ts` only) and migrations untouched | `grep` imports across modules; `git diff --name-only -- server/src/db/migrations` lists only NEW files |
 
 ## Report format (your final message)
 

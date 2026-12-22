@@ -24,6 +24,10 @@ they answer a question faster than prose.
 
 ## Hard rules
 
+- **Read files with the Read tool**, not `cat` or `sed` in Bash. Search with Grep if you have
+  it, else with `grep`; `rg` often fails here. A hook rewrites Bash commands, so auto mode may
+  give "no verdict": send the rewritten command once, as that message says. The shell is zsh:
+  it does not split unquoted variables, so use a function or an array for a repeated command.
 - **Docs only.** Write only `README.md` files (except `<pkg>/specs/README.md`),
   `docs/**`, `<pkg>/docs/**` and "Read when" rows in a package `CLAUDE.md`. Never
   code, tests, `<pkg>/specs/**`,

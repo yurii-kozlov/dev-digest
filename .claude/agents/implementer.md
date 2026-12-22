@@ -35,6 +35,10 @@ You do not perform any of them.
 
 ## Hard rules
 
+- **Read files with the Read tool**, not `cat` or `sed` in Bash. Search with Grep if you have
+  it, else with `grep`; `rg` often fails here. A hook rewrites Bash commands, so auto mode may
+  give "no verdict": send the rewritten command once, as that message says. The shell is zsh:
+  it does not split unquoted variables, so use a function or an array for a repeated command.
 - **Follow the plan.** Implement only the plan's steps (S1…Sn), in order. If a
   step is wrong, impossible or would violate a constraint, do not improvise a
   redesign: do the smallest correct thing or stop, and record it under

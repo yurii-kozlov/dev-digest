@@ -109,12 +109,16 @@ class Pricing:
         self.doc = json.loads(path.read_text()) if path.exists() else {"models": {}, "downgrade": {}}
         self.models = self.doc.get("models", {})
         self.geo = self.doc.get("us_geo_multiplier", 1.1)
+        self.guessed: dict[str, str] = {}  # model without an own price -> the entry used instead
 
     def rates_for(self, model: str | None):
         if not model:
             return None
         m = re.sub(r"\[.*\]$", "", model.lower())
         best = max((k for k in self.models if m.startswith(k)), key=len, default=None)
+        # A date suffix is the same model; a further version number ("-6") is another one.
+        if best and re.match(r"-\d{1,2}(?!\d)", m[len(best):]):
+            self.guessed[m] = best
         return self.models.get(best) if best else None
 
     def cost(self, model: str | None, req: dict) -> float | None:
@@ -156,10 +160,11 @@ def analyse_transcript(path: Path, pricing: Pricing, since=None, until=None):
         ts = parse_ts(d.get("timestamp"))
         if ts and ((since and ts < since) or (until and ts > until)):
             continue
-        if ts:
+        typ = d.get("type")
+        # Attachment records copied from the parent chat carry an older timestamp.
+        if ts and typ != "attachment":
             first_ts = first_ts or ts
             last_ts = ts
-        typ = d.get("type")
         if d.get("isCompactSummary") or (typ == "system" and d.get("subtype") == "compact_boundary"):
             compactions += 1
         msg = d.get("message") or {}
@@ -198,6 +203,8 @@ def analyse_transcript(path: Path, pricing: Pricing, since=None, until=None):
                 if c.get("type") != "tool_use":
                     continue
                 name, inp, tid = c.get("name", "?"), c.get("input") or {}, c.get("id")
+                if name == "SubagentHandback":  # the final report of a background agent
+                    last_text = "\n".join(v for v in inp.values() if isinstance(v, str)) or last_text
                 tools[name] += 1
                 tool_names_by_id[tid] = name
                 tool_input_by_id[tid] = inp
@@ -494,7 +501,8 @@ def main():
                         "missing": [a["order"] for a in agents if not a["self_retro"]]},
         "model_candidates": model_candidates(agents, pricing),
         "versions": versions(project, agents, main_runs),
-        "pricing": {"source": pricing.doc.get("source"), "checked": pricing.doc.get("checked")},
+        "pricing": {"source": pricing.doc.get("source"), "checked": pricing.doc.get("checked"),
+                    "guessed_models": pricing.guessed},
         "note": "tokens.total = input + cache_creation + cache_read + output. cost_usd is the API-equivalent "
                 "price from references/pricing.json (on a subscription it is not what you pay).",
     }

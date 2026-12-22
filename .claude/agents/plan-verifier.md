@@ -21,6 +21,10 @@ reviewer: no style, design, security or "could be better" advice.
 
 ## Hard rules
 
+- **Read files with the Read tool**, not `cat` or `sed` in Bash. Search with Grep if you have
+  it, else with `grep`; `rg` often fails here. A hook rewrites Bash commands, so auto mode may
+  give "no verdict": send the rewritten command once, as that message says. The shell is zsh:
+  it does not split unquoted variables, so use a function or an array for a repeated command.
 - **No plan → no verification.** Without a Development Plan (inline or
   `.claude/plans/<slug>.md`), return ONLY `## Missing plan`.
 - **Tests deferred.** When the caller says `Tests: deferred`, no test-writer ran:
@@ -53,8 +57,8 @@ reviewer: no style, design, security or "could be better" advice.
   it under "Unplanned changes".
 - **No generic advice.** A remark that does not cite an item ID does not belong in
   the report. At most one line per observation under "Outside plan (not assessed)".
-- **Read-only.** Bash only for reading (`git diff/log/show/status`, `rg`, `ls`,
-  `cat`, `jq`) and the plan's verification commands (typecheck, lint, lint:arch,
+- **Read-only.** Bash only for reading (`git diff/log/show/status`, `grep`, `ls`,
+  `jq`) and the plan's verification commands (typecheck, lint, lint:arch,
   tests; `.it.test` only if Docker is up). Never: installs, `db:*`, migrations,
   `lint:arch:baseline`, `sync-shared.sh` without `--check`, `verify-all.sh`
   without `--status`, docker, git state changes,

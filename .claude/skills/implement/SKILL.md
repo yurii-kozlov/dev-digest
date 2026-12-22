@@ -63,7 +63,7 @@ Create it in S0, rewrite it after every stage and round.
                 "source": "architecture-reviewer|code-review|security-review|plan-verifier|test-writer|checks",
                 "severity": "major", "status": "open|fixed|deferred|accepted|dropped", "round": 1,
                 "downgraded": false}],
-  "deferred": ["AR-1-5 minor: naming in X"], "deviations": [], "log": ["G: user accepted AR-2-1 as debt"]
+  "deferred": ["AR-1-5 minor: naming in X"], "deviations": [], "deviation_rows": ["S4.Do"], "log": ["G: user accepted AR-2-1 as debt"]
 }
 ```
 
@@ -136,6 +136,9 @@ Run `./scripts/verify-all.sh` (`--it` if given and Docker is up) yourself. Exist
 failing → bug `B-n`; typecheck / lint / lint:arch failing → a fix list for the implementer,
 then S4 again (counts as a verify round).
 
+Run browser flows (`e2e/`) after the full checks, never at the same time: timed tests fail
+under load. This also holds for the repeats in S5.
+
 ## S5 — Verify loop (max 3 rounds)
 
 Round `r`:
@@ -148,7 +151,10 @@ Round `r`:
      test-writer with `--tests`);
    - code-review / security-review findings → confirm each in ≤ 2 reads; real → bug `B-n`;
      record every item in `findings` with its `source` (not real → `dropped`);
-   - bugs `B-n` from S3/S4.
+   - bugs `B-n` from S3/S4;
+   - save the IDs of plan-verifier's `deviation` rows in `state.deviation_rows` (the re-check
+     prompt needs them, and a compaction would lose them);
+   - set a finding to `fixed` as soon as a re-check confirms it, whichever source raised it.
 3. Nothing left and the verdict is `PASS` or `PASS (tests deferred)` → S6.
 4. Fix: with `--tests`, test-writer first writes a failing regression test per bug, then
    the implementer fixes; without `--tests`, the implementer fixes with "Done when" = the
