@@ -1,7 +1,8 @@
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, lte, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { AgentStatsRaw, StatsRange } from './domain.js';
+import type { AgentPerfRaw, PeriodBounds } from './performance.js';
 import type { AgentStatsStore } from './ports.js';
 
 const r = t.agentRuns;
@@ -13,6 +14,47 @@ const r = t.agentRuns;
  */
 export class AgentStatsRepository implements AgentStatsStore {
   constructor(private db: Db) {}
+
+  /** All agents at once: three aggregate queries, whatever the number of agents. */
+  async loadPerformance(workspaceId: string, period: PeriodBounds): Promise<AgentPerfRaw> {
+    const mine = eq(r.workspaceId, workspaceId);
+    const inPeriod = and(mine, gte(r.ranAt, period.from), lt(r.ranAt, period.to));
+    const [runGroups, findingGroups, lastRuns] = await Promise.all([
+      this.db
+        .select({
+          agentId: r.agentId,
+          provider: r.provider,
+          model: r.model,
+          runs: sql<number>`count(*)`.mapWith(Number),
+          costed: sql<number>`count(${r.costUsd})`.mapWith(Number),
+          costSum: sql<number>`coalesce(sum(${r.costUsd}), 0)`.mapWith(Number),
+          timed: sql<number>`count(${r.durationMs})`.mapWith(Number),
+          durationSum: sql<number>`coalesce(sum(${r.durationMs}), 0)`.mapWith(Number),
+        })
+        .from(r)
+        .where(inPeriod)
+        .groupBy(r.agentId, r.provider, r.model),
+      this.db
+        .select({
+          agentId: r.agentId,
+          severity: t.findings.severity,
+          total: sql<number>`count(*)`.mapWith(Number),
+          accepted: sql<number>`count(${t.findings.acceptedAt})`.mapWith(Number),
+          dismissed: sql<number>`count(*) filter (where ${t.findings.dismissedAt} is not null and ${t.findings.acceptedAt} is null)`.mapWith(Number),
+        })
+        .from(r)
+        .innerJoin(t.reviews, eq(t.reviews.runId, r.id))
+        .innerJoin(t.findings, eq(t.findings.reviewId, t.reviews.id))
+        .where(inPeriod)
+        .groupBy(r.agentId, t.findings.severity),
+      this.db
+        .select({ agentId: r.agentId, at: sql<Date>`max(${r.ranAt})`.mapWith(r.ranAt) })
+        .from(r)
+        .where(mine)
+        .groupBy(r.agentId),
+    ]);
+    return { runGroups, findingGroups, lastRuns };
+  }
 
   async load(
     workspaceId: string,

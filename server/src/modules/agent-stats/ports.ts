@@ -1,4 +1,5 @@
 import type { AgentStatsRaw, StatsRange } from './domain.js';
+import type { AgentPerfRaw, PerfAgent, PeriodBounds } from './performance.js';
 
 /**
  * Ports the agent-stats use case needs. `AgentStatsRepository` (Drizzle)
@@ -12,8 +13,10 @@ export interface AgentStatsStore {
     range: StatsRange,
     limits: { trend: number; recent: number },
   ): Promise<AgentStatsRaw>;
+  loadPerformance(workspaceId: string, period: PeriodBounds): Promise<AgentPerfRaw>;
 }
 
 export interface AgentLookup {
   getById(workspaceId: string, id: string): Promise<{ id: string; name: string } | undefined>;
+  list(workspaceId: string): Promise<PerfAgent[]>;
 }
