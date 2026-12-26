@@ -1,9 +1,5 @@
 /** Pure formatting for the Stats tab. */
-
-/** 6200 → "6.2" (seconds, one decimal); null → "—". */
-export function formatDurationSeconds(ms: number | null | undefined): string {
-  return ms == null ? "—" : (ms / 1000).toFixed(1);
-}
+export { formatDurationSeconds, toPercent } from "@/lib/format-stats";
 
 /** 15_400 → "15k", 1_250_000 → "1.3M", 950 → "950", null → "—". */
 export function compactTokens(n: number | null | undefined): string {
@@ -22,11 +18,6 @@ export function costDelta(
   const d = current - prev;
   if (Math.abs(d) < 0.005) return null;
   return { text: `${d < 0 ? "-" : "+"}$${Math.abs(d).toFixed(2)}`, better: d < 0 };
-}
-
-/** 0.784 → 78 (whole percent); null stays null. */
-export function toPercent(rate: number | null | undefined): number | null {
-  return rate == null ? null : Math.round(rate * 100);
 }
 
 /** Opens the run's trace drawer on its PR page; null when the PR is unknown. */

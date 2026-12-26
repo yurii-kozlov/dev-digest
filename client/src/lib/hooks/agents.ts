@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { Agent, AgentStats, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
+import type { Agent, AgentPerf, AgentStats, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
   return useQuery({
@@ -97,5 +97,14 @@ export function useAgentStats(id: string | null | undefined, days = 30) {
     queryFn: () => api.get<AgentStats>(`/agents/${id}/stats?days=${days}`),
     enabled: !!id,
     staleTime: 30_000,
+  });
+}
+
+/** Agent Performance page: all agents over one period. `query` = "days=30" or "from=…&to=…". */
+export function useAgentPerformance(query: string) {
+  return useQuery({
+    queryKey: ["agent-performance", query],
+    queryFn: () => api.get<AgentPerf>(`/agents/performance?${query}`),
+    staleTime: 0,
   });
 }

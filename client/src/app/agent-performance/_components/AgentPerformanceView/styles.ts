@@ -1,0 +1,68 @@
+import type { CSSProperties } from "react";
+
+const card: CSSProperties = {
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border)",
+  borderRadius: 9,
+  minWidth: 0,
+};
+const cell: CSSProperties = { padding: "14px 16px", textAlign: "left", fontSize: 14, whiteSpace: "nowrap" };
+
+export const s = {
+  stack: { display: "flex", flexDirection: "column", gap: 18 } satisfies CSSProperties,
+  kpis: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 } satisfies CSSProperties,
+  muted: { fontSize: 13, color: "var(--text-secondary)" } satisfies CSSProperties,
+  notice: { fontSize: 13, color: "var(--warn)" } satisfies CSSProperties,
+  badge: {
+    fontSize: 12,
+    padding: "1px 6px",
+    borderRadius: 4,
+    border: "1px solid var(--border-strong)",
+    color: "var(--text-secondary)",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+  small: { fontSize: 12, color: "var(--warn)", marginLeft: 6 } satisfies CSSProperties,
+  agentName: { fontSize: 18, fontWeight: 600, overflowWrap: "anywhere" } satisfies CSSProperties,
+  picker: { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" } satisfies CSSProperties,
+  dateLabel: { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: "var(--text-secondary)" } satisfies CSSProperties,
+  date: {
+    padding: "6px 8px",
+    fontSize: 13,
+    borderRadius: 6,
+    border: "1px solid var(--border-strong)",
+    background: "var(--bg-elevated)",
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  tableWrap: { ...card, overflowX: "auto" } as CSSProperties,
+  table: { width: "100%", borderCollapse: "collapse" } satisfies CSSProperties,
+  th: { ...cell, padding: "10px 16px" } as CSSProperties,
+  sort: {
+    background: "none",
+    border: "none",
+    padding: "4px 0",
+    cursor: "pointer",
+    fontSize: 12,
+    fontWeight: 600,
+    letterSpacing: "0.06em",
+    textTransform: "uppercase",
+    color: "var(--text-secondary)",
+  } satisfies CSSProperties,
+  tr: { borderTop: "1px solid var(--border)" } satisfies CSSProperties,
+  td: cell,
+  name: { ...cell, fontWeight: 600, maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis" } as CSSProperties,
+  link: { color: "var(--accent)", fontSize: 13 } satisfies CSSProperties,
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: 600,
+    letterSpacing: "0.06em",
+    textTransform: "uppercase",
+    color: "var(--text-secondary)",
+  } satisfies CSSProperties,
+  breakdown: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14 } satisfies CSSProperties,
+  card: { ...card, padding: "18px 20px" } as CSSProperties,
+  costRow: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 20, marginTop: 12 } satisfies CSSProperties,
+  list: { listStyle: "none", margin: 0, padding: 0, flex: 1, minWidth: 180, display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
+  item: { display: "flex", alignItems: "center", gap: 10, fontSize: 13 } satisfies CSSProperties,
+  itemName: { flex: 1, color: "var(--text-secondary)", overflowWrap: "anywhere" } satisfies CSSProperties,
+  dot: (color: string): CSSProperties => ({ width: 9, height: 9, borderRadius: 2, background: color, flexShrink: 0 }),
+} as const;
