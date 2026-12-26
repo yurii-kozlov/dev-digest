@@ -1,13 +1,5 @@
 /** Pure formatting for the Stats tab. */
-export { formatDurationSeconds, toPercent } from "@/lib/format-stats";
-
-/** 15_400 → "15k", 1_250_000 → "1.3M", 950 → "950", null → "—". */
-export function compactTokens(n: number | null | undefined): string {
-  if (n == null) return "—";
-  if (n >= 1_000_000) return `${Number((n / 1_000_000).toFixed(1))}M`;
-  if (n >= 1000) return `${Math.round(n / 1000)}k`;
-  return String(n);
-}
+export { compactTokens, formatDurationSeconds, formatTimestamp, toPercent, traceHref } from "@/lib/format-stats";
 
 /** Signed USD delta like "-$0.01"; null when unknown on either side or unchanged. */
 export function costDelta(
@@ -18,19 +10,6 @@ export function costDelta(
   const d = current - prev;
   if (Math.abs(d) < 0.005) return null;
   return { text: `${d < 0 ? "-" : "+"}$${Math.abs(d).toFixed(2)}`, better: d < 0 };
-}
-
-/** Opens the run's trace drawer on its PR page; null when the PR is unknown. */
-export function traceHref(run: { repo_id: string | null; pr_number: number | null; run_id: string }): string | null {
-  if (!run.repo_id || run.pr_number == null) return null;
-  return `/repos/${run.repo_id}/pulls/${run.pr_number}?tab=findings&trace=${run.run_id}`;
-}
-
-/** ISO timestamp → "2026-06-01 09:14" in local time. */
-export function formatTimestamp(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** "2026-11-30" (week start) → "Nov 30" for the bar labels. */

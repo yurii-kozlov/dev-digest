@@ -53,7 +53,8 @@
       "config": "Config",
       "preview": "Preview",
       "versions": "Versions",
-      "context": "Context"
+      "context": "Context",
+      "stats": "Stats"
     }
   },
   "config": {
@@ -140,5 +141,43 @@
     "loadError": "Could not load project documents.",
     "serializesAs": "Serializes as",
     "serializesEmpty": "No documents attached."
+  },
+  "stats": {
+    "loading": "Loading skill stats",
+    "loadError": "Could not load this skill's stats.",
+    "empty": {
+      "title": "No runs with this skill yet",
+      "body": "Link the skill to an agent and review a pull request. Runs whose prompt included the skill will show up here."
+    },
+    "hint": "Based on runs whose prompt included this skill. Cost, duration and accept rate describe those whole runs, not the effect of the skill alone.",
+    "kpi": {
+      "runs": "Runs with this skill ({days}d)",
+      "share": "{percent}% of all traced runs",
+      "tokens": "Avg prompt tokens",
+      "tokensHint": "added by the skill per run",
+      "avgCost": "Avg cost / run",
+      "avgDuration": "Avg duration",
+      "acceptRate": "Accept rate",
+      "acceptDetail": "{accepted} of {decided} decided · {pending} pending",
+      "small": "small sample"
+    },
+    "agents": {
+      "title": "Used by agents",
+      "empty": "No runs with this skill in this period.",
+      "deleted": "Deleted agents",
+      "hint": "Share of each agent's traced runs whose prompt included the skill.",
+      "value": "{runs, plural, one {# run} other {# runs}} · {percent}%"
+    },
+    "severity": {
+      "title": "Findings by severity",
+      "critical": "Critical",
+      "warning": "Warning",
+      "suggestion": "Suggestion"
+    },
+    "category": {
+      "title": "Findings by category"
+    },
+    "noFindings": "No findings in this period.",
+    "history": "Run history"
   }
 }

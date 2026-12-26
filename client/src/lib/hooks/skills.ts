@@ -10,6 +10,7 @@ import type {
   Skill,
   SkillImportPreview,
   SkillImportRequest,
+  SkillStats,
   SkillVersion,
   SkillVersionSummary,
   UpdateSkillInput,
@@ -18,6 +19,7 @@ import type {
 export const skillKeys = {
   all: ["skills"] as const,
   one: (id: string | null | undefined) => ["skill", id] as const,
+  stats: (id: string) => ["skill-stats", id] as const,
   versions: (id: string | null | undefined) => ["skill-versions", id] as const,
   version: (id: string | null | undefined, v: number | null | undefined) =>
     ["skill-version", id, v] as const,
@@ -147,5 +149,14 @@ export function useSetAgentSkills() {
       qc.invalidateQueries({ queryKey: ["agent", agentId] });
       qc.invalidateQueries({ queryKey: skillKeys.all });
     },
+  });
+}
+
+/** Skill Stats tab: runs of the last 30 days whose prompt included the skill. */
+export function useSkillStats(id: string) {
+  return useQuery({
+    queryKey: skillKeys.stats(id),
+    queryFn: () => api.get<SkillStats>(`/skills/${id}/stats?days=30`),
+    staleTime: 0,
   });
 }
