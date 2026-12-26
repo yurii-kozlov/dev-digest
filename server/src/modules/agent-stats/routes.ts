@@ -36,11 +36,17 @@ const PerformanceQuery = z
  * Agent editor Stats tab.
  *   GET /agents/:id/stats?days=30  → AgentStats over [now - days, now] (+ previous window deltas)
  *   GET /agents/performance?days=30 | ?from=&to=  → AgentPerf over all agents
+ *   GET /skills/:id/stats?days=30  → SkillStats of the runs whose prompt included the skill
  */
 export default async function agentStatsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
   const service = createAgentStatsService(container);
+
+  app.get('/skills/:id/stats', { schema: { params: IdParams, querystring: StatsQuery } }, async (req) => {
+    const { workspaceId } = await getContext(container, req);
+    return service.skill(workspaceId, req.params.id, req.query.days);
+  });
 
   app.get('/agents/performance', { schema: { querystring: PerformanceQuery } }, async (req) => {
     const { workspaceId } = await getContext(container, req);
