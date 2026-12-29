@@ -1,4 +1,4 @@
-/* RunHistory — the agent's latest runs: time, PR, tokens, cost, findings,
+/* RunHistory — latest runs of an agent or skill: time, PR, tokens, cost, findings,
    source, and a link that opens the run's trace on its PR page. */
 "use client";
 
@@ -6,8 +6,8 @@ import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { AgentStats } from "@devdigest/shared";
-import { formatCostUsd } from "../../../../../../../../../lib/format-cost";
-import { compactTokens, formatTimestamp, traceHref } from "../../helpers";
+import { formatCostUsd } from "@/lib/format-cost";
+import { compactTokens, formatTimestamp, traceHref } from "@/lib/format-stats";
 import { s } from "./styles";
 
 type Run = AgentStats["recent_runs"][number];

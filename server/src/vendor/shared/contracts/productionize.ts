@@ -135,10 +135,26 @@ export type PluginImportResult = z.infer<typeof PluginImportResult>;
 // Agent Performance  (GET /agents/performance)
 // ---------------------------------------------------------------------------
 
-/** Per-agent performance row (aggregate across agent_runs + findings). */
+/**
+ * Recorded cost by origin. Each costed run (also a real $0) counts under one
+ * origin; costed_runs + uncosted_runs = all runs.
+ */
+export const CostSplit = z.object({
+  estimated_usd: z.number(),
+  billed_usd: z.number(),
+  unknown_usd: z.number(),
+  estimated_runs: z.number().int(),
+  billed_runs: z.number().int(),
+  unknown_runs: z.number().int(),
+  costed_runs: z.number().int(),
+  uncosted_runs: z.number().int(),
+});
+export type CostSplit = z.infer<typeof CostSplit>;
+
+/** Per-agent performance row; null id and name = runs of deleted agents. */
 export const AgentPerfRow = z.object({
-  agent_id: z.string(),
-  agent_name: z.string(),
+  agent_id: z.string().nullable(),
+  agent_name: z.string().nullable(),
   provider: z.string().nullable(),
   model: z.string().nullable(),
   runs: z.number().int(),
@@ -151,32 +167,46 @@ export const AgentPerfRow = z.object({
   avg_findings_per_run: z.number().nullable(),
   total_cost_usd: z.number().nullable(),
   avg_cost_usd: z.number().nullable(),
+  cost_split: CostSplit,
   avg_latency_ms: z.number().nullable(),
+  /** Latest run ever, not limited to the period. */
   last_run_at: z.string().nullable(),
   findings_by_severity: z.object({
     CRITICAL: z.number().int(),
     WARNING: z.number().int(),
     SUGGESTION: z.number().int(),
   }),
-  /** recent findings-per-run trend (oldest→newest) for the sparkline. */
-  trend: z.array(z.number()),
 });
 export type AgentPerfRow = z.infer<typeof AgentPerfRow>;
 
-/** A donut segment {label,value,color}. */
+/** Cost of one agent or model; label null = deleted agents / unrecorded model. */
 export const PerfCostSegment = z.object({
-  label: z.string(),
+  key: z.string().nullable(),
+  label: z.string().nullable(),
   value: z.number(),
 });
 export type PerfCostSegment = z.infer<typeof PerfCostSegment>;
 
 /** Response of GET /agents/performance. */
 export const AgentPerf = z.object({
+  /** Exact bounds used (ISO 8601); `to` is exclusive. */
+  period: z.object({ from: z.string(), to: z.string() }),
   summary: z.object({
     runs: z.number().int(),
     total_cost_usd: z.number().nullable(),
+    cost_split: CostSplit,
+    accepted: z.number().int(),
+    dismissed: z.number().int(),
+    /** Pooled: all accepted / all decided findings. */
     avg_accept_rate: z.number().nullable(),
-    most_active_agent: z.string().nullable(),
+    most_active_agent: z
+      .object({
+        agent_id: z.string(),
+        agent_name: z.string(),
+        runs: z.number().int(),
+        accept_rate: z.number().nullable(),
+      })
+      .nullable(),
   }),
   agents: z.array(AgentPerfRow),
   /** cost split by agent and by model (for the two cost-breakdown donuts). */

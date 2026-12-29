@@ -166,6 +166,42 @@ export const AgentStats = z.object({
 });
 export type AgentStats = z.infer<typeof AgentStats>;
 
+/**
+ * Per-skill Stats (GET /skills/:id/stats): the traced runs whose prompt included
+ * the skill. Figures describe those whole runs, not the skill's own effect.
+ */
+export const SkillStats = z.object({
+  skill_id: z.string(),
+  window_days: z.number().int(),
+  runs: z.number().int(),
+  /** runs / all traced runs of the workspace in the window, or null. */
+  share: z.number().nullable(),
+  /** Avg tokens the skill added to a prompt. */
+  avg_prompt_tokens: z.number().nullable(),
+  avg_cost_usd: z.number().nullable(),
+  avg_latency_ms: z.number().nullable(),
+  findings_total: z.number().int(),
+  accepted: z.number().int(),
+  dismissed: z.number().int(),
+  pending: z.number().int(),
+  accept_rate: z.number().nullable(),
+  findings_by_severity: AgentStats.shape.findings_by_severity,
+  findings_by_category: AgentStats.shape.findings_by_category,
+  /** Agents that used it, most runs first; null id = deleted agents. */
+  agents: z.array(
+    z.object({
+      agent_id: z.string().nullable(),
+      agent_name: z.string().nullable(),
+      runs: z.number().int(),
+      /** runs / the agent's traced runs in the window, 0..1. */
+      share: z.number(),
+    }),
+  ),
+  /** Latest runs with the skill (newest first, max 10), not window-limited. */
+  recent_runs: AgentStats.shape.recent_runs,
+});
+export type SkillStats = z.infer<typeof SkillStats>;
+
 // ---------------------------------------------------------------------------
 // Cross-session memory curator
 // ---------------------------------------------------------------------------

@@ -1,32 +1,67 @@
 {
   "title": "Agent Performance",
-  "subtitle": "Accept-rate is the headline quality signal · cost shown as a breakdown",
+  "subtitle": "Which agents earn their keep — accept rate is the quality signal",
   "loadError": "Could not load agent performance.",
+  "loading": "Loading agent performance",
+  "period": {
+    "label": "Period",
+    "day": "1 day",
+    "month": "30 days",
+    "custom": "Custom",
+    "from": "From (UTC)",
+    "to": "To (UTC)",
+    "apply": "Apply",
+    "invalid": "Choose both dates, start before end, not in the future, at most 365 days.",
+    "invalidLink": "The period in this link is not valid. Showing 30 days."
+  },
   "summary": {
     "totalRuns": "Total runs",
-    "avgAcceptRate": "Avg accept-rate",
     "totalCost": "Total cost",
-    "mostActive": "Most active"
+    "acceptRate": "Avg accept rate",
+    "mostActive": "Most-active agent",
+    "runs": "{count, plural, one {# run} other {# runs}}",
+    "runsAccept": "{count, plural, one {# run} other {# runs}} · {rate}% accept",
+    "uncosted": "{count, plural, one {# run} other {# runs}} without a recorded cost"
   },
-  "costByAgent": "Cost by agent",
-  "costByModel": "Cost by model",
-  "noCost": "No cost recorded yet.",
-  "sort": {
-    "acceptRate": "accept-rate",
-    "runs": "runs",
-    "cost": "cost"
+  "accept": {
+    "detail": "{accepted} of {decided} decided",
+    "none": "No decided findings",
+    "small": "small sample"
+  },
+  "origin": {
+    "estimated": "estimated",
+    "billed": "billed",
+    "unknown": "origin unknown",
+    "mixed": "mixed",
+    "hint": "Estimated: calculated by DevDigest from tokens and model prices. Billed: the amount the provider reported. Origin unknown: OpenRouter costs, because DevDigest does not store yet whether they were billed or estimated."
   },
   "table": {
     "agent": "Agent",
-    "accept": "Accept",
     "runs": "Runs",
-    "findings": "Findings",
-    "cost": "Cost",
-    "trend": "Trend"
+    "avgCost": "Avg cost",
+    "avgDuration": "Avg duration",
+    "accept": "Accept rate",
+    "lastRun": "Last run",
+    "view": "View",
+    "viewAgent": "View 30-day stats of {name}",
+    "noRuns": "No runs in this period",
+    "never": "Never",
+    "deleted": "Deleted agents"
+  },
+  "cost": {
+    "title": "Cost breakdown",
+    "byAgent": "By agent",
+    "byModel": "By model",
+    "none": "No cost recorded in this period.",
+    "unknownModel": "Unknown model",
+    "other": "Other"
   },
   "empty": {
-    "title": "No agent runs yet",
-    "body": "Run a review (manually) to populate per-agent performance."
-  },
-  "perAgent": "Per-agent"
+    "noAgentsTitle": "No agents yet",
+    "noAgentsBody": "Create an agent to start reviewing pull requests.",
+    "neverTitle": "No agent runs yet",
+    "neverBody": "None of the current agents has run. Review a pull request to see figures here.",
+    "periodTitle": "No runs in this period",
+    "periodBody": "Your agents have earlier runs. Choose a longer period."
+  }
 }

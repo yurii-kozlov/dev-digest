@@ -31,3 +31,4 @@ specs are not edited: a change is a new spec with `Supersedes:`.
 | Spec ID | File | Status | Title |
 |---|---|---|---|
 | SPEC-03 | [M5-project-context.md](M5-project-context.md) | approved | Project Context (reviewer-core) |
+| SPEC-12 | [M8-agent-performance.md](M8-agent-performance.md) | approved | Origin of a review's cost (reviewer-core) |

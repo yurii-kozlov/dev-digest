@@ -1,5 +1,5 @@
 /* SkillDetail — right pane of /skills/:id: header (name, type, version) and
-   the Config · Preview · Versions tabs. Tab state lives in ?tab=. */
+   the Config · Context · Preview · Versions · Stats tabs. Tab state lives in ?tab=. */
 "use client";
 
 import React from "react";
@@ -11,6 +11,7 @@ import { SKILL_TYPE_COLOR } from "../../../../lib/skills";
 import { SkillConfigForm } from "../SkillConfigForm";
 import { ContextTab } from "./_components/ContextTab";
 import { PreviewTab } from "./_components/PreviewTab";
+import { StatsTab } from "./_components/StatsTab";
 import { VersionsTab } from "./_components/VersionsTab";
 import { SKILL_TABS } from "./constants";
 import { s } from "./styles";
@@ -47,7 +48,8 @@ export function SkillDetail({
         {tab === "context" && <ContextTab skill={skill} />}
         {tab === "preview" && <PreviewTab skill={skill} />}
         {tab === "versions" && <VersionsTab skill={skill} />}
-        {tab !== "preview" && tab !== "versions" && tab !== "context" && <SkillConfigForm skill={skill} />}
+        {tab === "stats" && <StatsTab skill={skill} />}
+        {tab !== "preview" && tab !== "versions" && tab !== "context" && tab !== "stats" && <SkillConfigForm skill={skill} />}
       </div>
     </>
   );

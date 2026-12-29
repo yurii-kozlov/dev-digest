@@ -9,9 +9,9 @@ import { BarRow, CircularScore, Donut, EmptyState, ErrorState, Icon, Skeleton, S
 import type { Agent } from "@devdigest/shared";
 import { useAgentStats } from "@/lib/hooks/agents";
 import { formatCostUsd } from "@/lib/format-cost";
-import { KpiTile } from "./_components/KpiTile";
+import { KpiTile } from "@/components/kpi-tile";
 import { SeverityBars } from "./_components/SeverityBars";
-import { RunHistory } from "./_components/RunHistory";
+import { RunHistory } from "@/components/run-history";
 import { CATEGORY_COLOR, FALLBACK_COLOR, STATS_WINDOW_DAYS, TOP_SKILLS } from "./constants";
 import { costDelta, formatDurationSeconds, toPercent } from "./helpers";
 import { s } from "./styles";

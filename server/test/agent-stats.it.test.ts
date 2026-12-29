@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import type { AgentStats } from '@devdigest/shared';
+import type { AgentStats, SkillStats } from '@devdigest/shared';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
@@ -231,5 +231,49 @@ d('GET /agents/:id/stats (Testcontainers pg)', () => {
     expect(bad.statusCode).toBe(422);
     const big = await app.inject({ method: 'GET', url: `/agents/${agentId}/stats?days=366` });
     expect(big.statusCode).toBe(422);
+  });
+
+  it('GET /skills/:id/stats counts only runs whose prompt included the skill', async () => {
+    const db = pg.handle.db;
+    const [ws] = await db.select().from(t.workspaces);
+    const [pr] = await db.select().from(t.pullRequests);
+    const [skill] = await db
+      .insert(t.skills)
+      .values({ workspaceId: ws!.id, name: 'used-skill', description: 'd', type: 'custom', source: 'manual', body: 'b' })
+      .returning();
+    const [agent] = await db
+      .insert(t.agents)
+      .values({ workspaceId: ws!.id, name: 'Skill Agent', provider: 'openai', model: 'gpt-4.1', systemPrompt: 'x' })
+      .returning();
+    const add = async (ago: number, costUsd: number | null, tokens: number | null) => {
+      const [run] = await db
+        .insert(t.agentRuns)
+        .values({ workspaceId: ws!.id, agentId: agent!.id, prId: pr!.id, ranAt: new Date(Date.now() - ago), costUsd, durationMs: 1000, source: 'local', status: 'done' })
+        .returning();
+      const detail = tokens === null ? null : [{ id: skill!.id, name: 'used-skill', version: 1, tokens }];
+      await db.insert(t.runTraces).values({ runId: run!.id, trace: { prompt_assembly: { system: 's', user: 'u', skills_detail: detail } } });
+      const [review] = await db
+        .insert(t.reviews)
+        .values({ workspaceId: ws!.id, prId: pr!.id, agentId: agent!.id, runId: run!.id, kind: 'review' })
+        .returning();
+      await db.insert(t.findings).values({
+        reviewId: review!.id, file: 'a.ts', startLine: 1, endLine: 1, severity: 'WARNING', category: 'bug',
+        title: 't', rationale: 'r', confidence: 0.9, acceptedAt: tokens === null ? null : new Date(),
+      });
+    };
+    await add(HOUR, 0.1, 100);
+    await add(DAY, null, 200);
+    await add(DAY, 9, null); // same agent, without the skill
+    await add(50 * DAY, 5, 900); // outside the window
+
+    const get = (id: string) => app.inject({ method: 'GET', url: `/skills/${id}/stats` });
+    const body = (await get(skill!.id)).json() as SkillStats;
+    expect(body).toMatchObject({ runs: 2, findings_total: 2, accepted: 2, dismissed: 0, accept_rate: 1, avg_prompt_tokens: 150 });
+    expect(body.avg_cost_usd).toBeCloseTo(0.1, 6);
+    expect(body.agents).toHaveLength(1);
+    expect(body.agents[0]).toMatchObject({ agent_name: 'Skill Agent', runs: 2 });
+    expect(body.agents[0]!.share).toBeCloseTo(2 / 3, 6);
+    expect(body.recent_runs).toHaveLength(3);
+    expect((await get(randomUUID())).statusCode).toBe(404);
   });
 });

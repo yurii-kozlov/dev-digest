@@ -152,6 +152,20 @@ function isSeverity(s: string): s is StatsSeverity {
   return (SEVERITIES as readonly string[]).includes(s);
 }
 
+export function toRecentRuns(runs: RecentRun[]): AgentStats['recent_runs'] {
+  return runs.map((r) => ({
+    run_id: r.runId,
+    ran_at: r.ranAt.toISOString(),
+    repo_id: r.repoId,
+    pr_number: r.prNumber,
+    tokens: r.tokensIn === null && r.tokensOut === null ? null : (r.tokensIn ?? 0) + (r.tokensOut ?? 0),
+    cost_usd: r.costUsd,
+    findings: r.findings,
+    source: r.source,
+    status: r.status,
+  }));
+}
+
 /** Assemble the contract from the raw aggregates the repository loaded. */
 export function buildAgentStats(
   agent: { id: string; name: string },
@@ -214,16 +228,6 @@ export function buildAgentStats(
       .filter(([, count]) => count > 0)
       .map(([category, count]) => ({ category, count }))
       .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category)),
-    recent_runs: raw.recentRuns.map((r) => ({
-      run_id: r.runId,
-      ran_at: r.ranAt.toISOString(),
-      repo_id: r.repoId,
-      pr_number: r.prNumber,
-      tokens: r.tokensIn === null && r.tokensOut === null ? null : (r.tokensIn ?? 0) + (r.tokensOut ?? 0),
-      cost_usd: r.costUsd,
-      findings: r.findings,
-      source: r.source,
-      status: r.status,
-    })),
+    recent_runs: toRecentRuns(raw.recentRuns),
   };
 }

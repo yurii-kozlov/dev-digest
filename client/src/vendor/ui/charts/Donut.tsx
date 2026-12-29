@@ -14,6 +14,7 @@ export function Donut({
   stroke = 22,
   valuePrefix = "$",
   decimals = 2,
+  legend = true,
 }: {
   segments: DonutSegment[];
   size?: number;
@@ -21,6 +22,8 @@ export function Donut({
   valuePrefix?: string;
   /** Digits after the point in the legend (0 for counts). */
   decimals?: number;
+  /** false = ring only, when the caller renders its own list. */
+  legend?: boolean;
 }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
@@ -43,7 +46,7 @@ export function Donut({
           ))}
         </Pie>
       </PieChart>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {legend && <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {segments.map((s, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }}>
             <span style={{ width: 9, height: 9, borderRadius: 2, background: s.color }} />
@@ -54,7 +57,7 @@ export function Donut({
             </span>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
